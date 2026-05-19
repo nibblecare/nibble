@@ -9,7 +9,7 @@ import { NutrientBar } from "@/components/NutrientBar";
 import { PhotoInput, type PhotoInputHandle } from "@/components/PhotoPicker";
 import { SearchSheet } from "@/components/SearchSheet";
 import { DailySummaryBanner } from "@/components/DailySummaryBanner";
-import { useUser, useTodaysFoods } from "@/lib/hooks";
+import { useUser, useActiveBaby, useTodaysFoods } from "@/lib/hooks";
 import {
   addTotals,
   emptyTotals,
@@ -31,6 +31,7 @@ export default function DashboardPage() {
 function DashboardContent() {
   const router = useRouter();
   const user = useUser();
+  const baby = useActiveBaby();
   const foods = useTodaysFoods();
   const [searchOpen, setSearchOpen] = useState(false);
   const snapInputRef = useRef<PhotoInputHandle>(null);
@@ -42,8 +43,8 @@ function DashboardContent() {
   }
 
 
-  if (!user) return null;
-  const months = ageInMonths(user.baby.birthdate);
+  if (!user || !baby) return null;
+  const months = ageInMonths(baby.birthdate);
   const goals = getGuidelinesForAge(months, user.customGoals);
   const totals = foods.reduce(
     (acc, f) => addTotals(acc, f.nutrition),
@@ -63,10 +64,10 @@ function DashboardContent() {
         <div>
           <p className="text-sm text-stone-500">{today}</p>
           <h1 className="font-display text-2xl font-semibold text-stone-900 sm:text-3xl">
-            {user.baby.name}'s day
+            {baby.name}'s day
           </h1>
           <p className="mt-1 flex items-center gap-1.5 text-sm text-stone-600">
-            <Baby size={14} /> {formatBabyAge(user.baby.birthdate)}
+            <Baby size={14} /> {formatBabyAge(baby.birthdate)}
           </p>
         </div>
       </div>

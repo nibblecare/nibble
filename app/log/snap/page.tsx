@@ -8,7 +8,7 @@ import { AppShell } from "@/components/AppShell";
 import { PhotoInput, type PhotoInputHandle } from "@/components/PhotoPicker";
 import { PortionEditor } from "@/components/PortionEditor";
 import { NutritionBreakdown } from "@/components/NutritionBreakdown";
-import { useUser, useUsage } from "@/lib/hooks";
+import { useUser, useActiveBaby, useUsage } from "@/lib/hooks";
 import { incrementUsage, addFood } from "@/lib/storage";
 import { FREE_SCAN_LIMIT } from "@/lib/constants";
 import {
@@ -45,6 +45,7 @@ interface IdentifiedFood {
 }
 
 function SnapContent() {
+  const activeBaby = useActiveBaby();
   const router = useRouter();
   const user = useUser();
   const usage = useUsage();
@@ -210,8 +211,10 @@ function SnapContent() {
       thumbnail = undefined;
     }
 
+    if (!activeBaby) return; // can't log without an active profile
     const ok = addFood({
       id: generateId(),
+      babyId: activeBaby.id,
       date: todayISO(),
       loggedAt: isoForTimeToday(loggedTime),
       name: result.foodName,
@@ -228,6 +231,7 @@ function SnapContent() {
       // Retry without the thumbnail (saves ~50KB) — usually enough to fit
       const retryOk = addFood({
         id: generateId(),
+        babyId: activeBaby.id,
         date: todayISO(),
         loggedAt: isoForTimeToday(loggedTime),
         name: result.foodName,

@@ -5,7 +5,7 @@ import { useState, useEffect } from "react";
 import { Sparkles, Lock, RefreshCw, Apple } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { Paywall } from "@/components/Paywall";
-import { useUser, useTodaysFoods } from "@/lib/hooks";
+import { useUser, useActiveBaby, useTodaysFoods } from "@/lib/hooks";
 import {
   addTotals,
   emptyTotals,
@@ -32,6 +32,7 @@ export default function SuggestionsPage() {
 
 function SuggestionsContent() {
   const user = useUser();
+  const baby = useActiveBaby();
   const foods = useTodaysFoods();
   const [paywall, setPaywall] = useState(false);
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
@@ -49,12 +50,12 @@ function SuggestionsContent() {
   }, [isPro]);
 
   function generate() {
-    if (!user) return;
+    if (!user || !baby) return;
     setLoading(true);
     // In production: POST /api/ai/suggestions → Claude Sonnet 4.6 via AI Gateway
     // Here we compute suggestions locally based on nutrient gaps
     setTimeout(() => {
-      const months = ageInMonths(user.baby.birthdate);
+      const months = ageInMonths(baby.birthdate);
       const goals = getGuidelinesForAge(months, user.customGoals);
       const totals = foods.reduce(
         (acc, f) => addTotals(acc, f.nutrition),
@@ -80,7 +81,7 @@ function SuggestionsContent() {
       gaps.sort((a, b) => b.deficit / goals[b.key] - a.deficit / goals[a.key]);
 
       const out: Suggestion[] = [];
-      const allergies = new Set(user.baby.allergies);
+      const allergies = new Set(baby.allergies);
       for (const gap of gaps.slice(0, 3)) {
         const candidates = CURATED_FOODS.filter((f) => {
           const per100 = f.nutritionPer100g[gap.key];
@@ -107,7 +108,7 @@ function SuggestionsContent() {
       if (out.length === 0) {
         out.push({
           food: "Great job!",
-          reason: `${user.baby.name}'s nutrition is on track today.`,
+          reason: `${baby.name}'s nutrition is on track today.`,
           benefit:
             "Keep up the variety. Try rotating new foods to expand the palate.",
         });

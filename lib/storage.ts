@@ -11,6 +11,7 @@ import {
   deriveReferralCode,
 } from "./referrals";
 import type {
+  BabyProfile,
   FeedingEntry,
   FoodEntry,
   GrowthEntry,
@@ -18,6 +19,26 @@ import type {
   UserProfile,
 } from "./types";
 import { todayISO } from "./utils";
+
+/**
+ * Generate a UUID v4. Uses crypto.randomUUID() in modern browsers;
+ * falls back to a Math.random-based v4 for older runtimes. Acceptable for
+ * client-side identifiers — collisions per device are practically zero.
+ */
+function uuid(): string {
+  if (
+    typeof crypto !== "undefined" &&
+    typeof crypto.randomUUID === "function"
+  ) {
+    return crypto.randomUUID();
+  }
+  // RFC4122-ish fallback
+  return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
+    const r = (Math.random() * 16) | 0;
+    const v = c === "x" ? r : (r & 0x3) | 0x8;
+    return v.toString(16);
+  });
+}
 
 const KEYS = {
   user: "nibble:user",
@@ -52,8 +73,95 @@ function write<T>(key: string, value: T): boolean {
 }
 
 // ===== User =====
+
+/**
+ * Legacy single-baby shape from before multi-profile support:
+ *   { ...userFields, baby: { name, birthdate, sex, ... } }
+ * We migrate to:
+ *   { ...userFields, babies: [{ id, ...babyFields }], activeBabyId: id }
+ */
+type LegacyUserShape = Omit<UserProfile, "babies" | "activeBabyId"> & {
+  baby?: Omit<BabyProfile, "id"> & { id?: string };
+  babies?: BabyProfile[];
+  activeBabyId?: string;
+};
+
+/**
+ * Forward-migrate legacy localStorage shapes in-place. Idempotent — running
+ * twice on already-migrated data is a no-op. Returns `{ user, changed }` so
+ * callers can persist only when something actually changed.
+ */
+function migrateUserShape(raw: LegacyUserShape | null): {
+  user: UserProfile | null;
+  changed: boolean;
+} {
+  if (!raw) return { user: null, changed: false };
+  // Already migrated.
+  if (Array.isArray(raw.babies) && raw.activeBabyId) {
+    return { user: raw as UserProfile, changed: false };
+  }
+  // Legacy: convert single `baby` to a 1-element `babies[]`.
+  if (raw.baby) {
+    const id = raw.baby.id || uuid();
+    const migrated: UserProfile = {
+      ...(raw as Omit<LegacyUserShape, "baby">),
+      babies: [{ ...raw.baby, id }],
+      activeBabyId: id,
+    } as UserProfile;
+    // Strip the old field so we don't keep stale data around.
+    delete (migrated as unknown as { baby?: unknown }).baby;
+    return { user: migrated, changed: true };
+  }
+  // No baby at all (very early signup state) — start with an empty array.
+  return {
+    user: { ...(raw as Omit<LegacyUserShape, "baby">), babies: [], activeBabyId: "" } as UserProfile,
+    changed: true,
+  };
+}
+
+/**
+ * Backfill `babyId` onto food/feeding/growth entries that pre-date multi-profile.
+ * Runs once after the user has been migrated to the new shape.
+ */
+function backfillBabyIdOnEntries(activeBabyId: string): boolean {
+  if (!isClient() || !activeBabyId) return false;
+  let changed = false;
+  const foods = read<FoodEntry[]>(KEYS.foods, []);
+  if (foods.some((f) => !f.babyId)) {
+    write(
+      KEYS.foods,
+      foods.map((f) => (f.babyId ? f : { ...f, babyId: activeBabyId })),
+    );
+    changed = true;
+  }
+  const feedings = read<FeedingEntry[]>(KEYS.feedings, []);
+  if (feedings.some((f) => !f.babyId)) {
+    write(
+      KEYS.feedings,
+      feedings.map((f) => (f.babyId ? f : { ...f, babyId: activeBabyId })),
+    );
+    changed = true;
+  }
+  const growth = read<GrowthEntry[]>(KEYS.growth, []);
+  if (growth.some((g) => !g.babyId)) {
+    write(
+      KEYS.growth,
+      growth.map((g) => (g.babyId ? g : { ...g, babyId: activeBabyId })),
+    );
+    changed = true;
+  }
+  return changed;
+}
+
 export function getUser(): UserProfile | null {
-  return read<UserProfile | null>(KEYS.user, null);
+  const raw = read<LegacyUserShape | null>(KEYS.user, null);
+  const { user, changed } = migrateUserShape(raw);
+  if (!user) return null;
+  if (changed) {
+    write(KEYS.user, user);
+    if (user.activeBabyId) backfillBabyIdOnEntries(user.activeBabyId);
+  }
+  return user;
 }
 
 export function saveUser(user: UserProfile): void {
@@ -221,10 +329,79 @@ export function incrementUsage(
 }
 
 // ===== Plan =====
-export function setPlan(planType: "free" | "pro"): void {
+export function setPlan(planType: "free" | "plus" | "pro"): void {
   const user = getUser();
   if (!user) return;
   saveUser({ ...user, planType });
+}
+
+// ===== Profiles (multi-profile support) =====
+
+/** Currently selected profile, or null if the user has none. */
+export function getActiveBaby(): BabyProfile | null {
+  const user = getUser();
+  if (!user || user.babies.length === 0) return null;
+  return (
+    user.babies.find((b) => b.id === user.activeBabyId) ?? user.babies[0]
+  );
+}
+
+export function setActiveBabyId(id: string): void {
+  const user = getUser();
+  if (!user) return;
+  if (!user.babies.some((b) => b.id === id)) return;
+  saveUser({ ...user, activeBabyId: id });
+}
+
+/** Append a new profile and switch to it. Caller must enforce tier limits. */
+export function addBabyProfile(profile: Omit<BabyProfile, "id">): BabyProfile {
+  const user = getUser();
+  if (!user) throw new Error("No user");
+  const newBaby: BabyProfile = { ...profile, id: uuid() };
+  const next: UserProfile = {
+    ...user,
+    babies: [...user.babies, newBaby],
+    activeBabyId: newBaby.id,
+  };
+  saveUser(next);
+  return newBaby;
+}
+
+/** Replace a profile in place by id. */
+export function updateBabyProfile(updated: BabyProfile): void {
+  const user = getUser();
+  if (!user) return;
+  saveUser({
+    ...user,
+    babies: user.babies.map((b) => (b.id === updated.id ? updated : b)),
+  });
+}
+
+/**
+ * Remove a profile and its associated foods / feedings / growth entries.
+ * If the active profile was removed, select the first remaining as active.
+ */
+export function deleteBabyProfile(id: string): void {
+  const user = getUser();
+  if (!user) return;
+  if (user.babies.length <= 1) return; // never delete the last profile
+  const remaining = user.babies.filter((b) => b.id !== id);
+  const newActiveId =
+    user.activeBabyId === id ? remaining[0].id : user.activeBabyId;
+  saveUser({ ...user, babies: remaining, activeBabyId: newActiveId });
+  // Clean up entries scoped to the deleted profile.
+  write(
+    KEYS.foods,
+    read<FoodEntry[]>(KEYS.foods, []).filter((f) => f.babyId !== id),
+  );
+  write(
+    KEYS.feedings,
+    read<FeedingEntry[]>(KEYS.feedings, []).filter((f) => f.babyId !== id),
+  );
+  write(
+    KEYS.growth,
+    read<GrowthEntry[]>(KEYS.growth, []).filter((g) => g.babyId !== id),
+  );
 }
 
 // ===== Demo seed data (optional, for first-time visit) =====

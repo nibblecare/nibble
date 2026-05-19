@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Sparkles, X, ChefHat, Loader2, Lock } from "lucide-react";
-import { useUser, useFoods, useGrowthEntries } from "@/lib/hooks";
+import { useUser, useActiveBaby, useFoods, useGrowthEntries } from "@/lib/hooks";
 import { buildAiContext } from "@/lib/ai-context";
 import { todayISO } from "@/lib/utils";
 
@@ -39,6 +39,7 @@ function writeCache(cache: Record<string, CacheEntry>) {
 
 export function DailySummaryBanner() {
   const user = useUser();
+  const baby = useActiveBaby();
   const foods = useFoods();
   const growth = useGrowthEntries();
   const [summary, setSummary] = useState<DailySummary | null>(null);
@@ -48,7 +49,7 @@ export function DailySummaryBanner() {
   const todaysFoodCount = foods.filter((f) => f.date === todayISO()).length;
 
   useEffect(() => {
-    if (!user) return;
+    if (!user || !baby) return;
     if (user.planType !== "pro") return; // teaser for free users handled below
 
     const date = todayISO();
@@ -73,7 +74,7 @@ export function DailySummaryBanner() {
 
     let cancelled = false;
     setLoading(true);
-    const context = buildAiContext(user, foods, growth, date);
+    const context = buildAiContext(user, baby, foods, growth, date);
 
     fetch("/api/ai/daily-summary", {
       method: "POST",
@@ -136,7 +137,7 @@ export function DailySummaryBanner() {
               </span>
             </div>
             <p className="mt-1 text-xs text-stone-600">
-              Get a personalized summary of {user.baby.name || "your baby"}'s
+              Get a personalized summary of {baby?.name || "your baby"}'s
               daily nutrition + AI recipe ideas to fill the gaps.
             </p>
             <Link

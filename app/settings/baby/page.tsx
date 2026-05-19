@@ -6,8 +6,8 @@ import { Baby, Save } from "lucide-react";
 import { SettingsSubPage } from "@/components/settings/SubPageShell";
 import { AllergyEditor } from "@/components/settings/AllergyEditor";
 import { DietaryRestrictionEditor } from "@/components/settings/DietaryRestrictionEditor";
-import { useUser } from "@/lib/hooks";
-import { saveUser } from "@/lib/storage";
+import { useUser, useActiveBaby } from "@/lib/hooks";
+import { updateBabyProfile } from "@/lib/storage";
 import { formatBabyAge } from "@/lib/utils";
 
 export default function BabyEditPage() {
@@ -21,6 +21,7 @@ export default function BabyEditPage() {
 function BabyForm() {
   const router = useRouter();
   const user = useUser();
+  const baby = useActiveBaby();
 
   const [name, setName] = useState("");
   const [birthdate, setBirthdate] = useState("");
@@ -32,31 +33,28 @@ function BabyForm() {
   const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);
 
-  // Hydrate from user when it loads
+  // Hydrate from the active profile when it loads
   useEffect(() => {
-    if (!user) return;
-    setName(user.baby.name);
-    setBirthdate(user.baby.birthdate);
-    setSex(user.baby.sex);
-    setAllergies(user.baby.allergies);
-    setDiet(user.baby.dietaryRestrictions);
-  }, [user]);
+    if (!baby) return;
+    setName(baby.name);
+    setBirthdate(baby.birthdate);
+    setSex(baby.sex);
+    setAllergies(baby.allergies);
+    setDiet(baby.dietaryRestrictions);
+  }, [baby]);
 
-  if (!user) return null;
+  if (!user || !baby) return null;
 
   function save() {
-    if (!user) return;
+    if (!baby) return;
     setSaving(true);
-    saveUser({
-      ...user,
-      baby: {
-        ...user.baby,
-        name: name.trim(),
-        birthdate,
-        sex,
-        allergies,
-        dietaryRestrictions: diet,
-      },
+    updateBabyProfile({
+      ...baby,
+      name: name.trim(),
+      birthdate,
+      sex,
+      allergies,
+      dietaryRestrictions: diet,
     });
     setSaved(true);
     setSaving(false);

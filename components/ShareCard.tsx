@@ -44,7 +44,7 @@ export function ShareCard({ user }: { user: UserProfile }) {
     try {
       await navigator.share({
         title: "Join me on Nibble",
-        text: `${user.displayName ?? "I"} invited you to co-parent ${user.baby.name || "our baby"}'s nutrition on Nibble 🍼`,
+        text: `${user.displayName ?? "I"} invited you to co-parent ${(user.babies.find((b) => b.id === user.activeBabyId) ?? user.babies[0])?.name || "our baby"}'s nutrition on Nibble 🍼`,
         url: inviteUrl,
       });
     } catch (err) {
@@ -65,7 +65,7 @@ export function ShareCard({ user }: { user: UserProfile }) {
             Co-parent together
           </h2>
           <p className="text-xs text-stone-600">
-            Share {user.baby.name || "your baby"}'s profile with your partner.
+            Share {(user.babies.find((b) => b.id === user.activeBabyId) ?? user.babies[0])?.name || "your baby"}'s profile with your partner.
           </p>
         </div>
       </div>

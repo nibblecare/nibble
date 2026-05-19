@@ -49,7 +49,10 @@ export function AppShell({
       const session = await getSession().catch(() => null);
       if (cancelled) return;
 
-      const hasLocalProfile = Boolean(user?.baby?.birthdate);
+      // User is considered onboarded once they have at least one baby
+      // profile with a birthdate set. With multi-profile support, that's
+      // the first entry in babies[].
+      const hasLocalProfile = Boolean(user?.babies?.[0]?.birthdate);
       const hasSupabaseSession = Boolean(session);
 
       if (hasLocalProfile) {

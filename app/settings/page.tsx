@@ -18,7 +18,7 @@ import { AppShell } from "@/components/AppShell";
 import { Paywall } from "@/components/Paywall";
 import { SettingsList } from "@/components/settings/SettingsList";
 import { SettingsItem } from "@/components/settings/SettingsItem";
-import { useUser } from "@/lib/hooks";
+import { useUser, useActiveBaby } from "@/lib/hooks";
 import { usePreferences, notificationSummary } from "@/lib/preferences";
 import { ageInMonths, formatBabyAge } from "@/lib/utils";
 import { daysUntilProExpires } from "@/lib/referrals";
@@ -36,24 +36,28 @@ export default function SettingsPage() {
 function SettingsContent() {
   const router = useRouter();
   const user = useUser();
+  const baby = useActiveBaby();
   const prefs = usePreferences();
   const [paywall, setPaywall] = useState(false);
 
   if (!user) return null;
   const isPro = user.planType === "pro";
   const proDaysLeft = daysUntilProExpires(user);
-  const ageMonths = ageInMonths(user.baby.birthdate);
+  // ageMonths used by feature-availability checks below (kept for future use)
+  void (baby ? ageInMonths(baby.birthdate) : 0);
 
   // Summary chips for each section
-  const babySummary = [
-    user.baby.name || "Unnamed",
-    user.baby.birthdate ? formatBabyAge(user.baby.birthdate) : null,
-    user.baby.allergies.length > 0
-      ? `${user.baby.allergies.length} allerg${user.baby.allergies.length === 1 ? "y" : "ies"}`
-      : null,
-  ]
-    .filter(Boolean)
-    .join(" · ");
+  const babySummary = baby
+    ? [
+        baby.name || "Unnamed",
+        baby.birthdate ? formatBabyAge(baby.birthdate) : null,
+        baby.allergies.length > 0
+          ? `${baby.allergies.length} allerg${baby.allergies.length === 1 ? "y" : "ies"}`
+          : null,
+      ]
+        .filter(Boolean)
+        .join(" · ")
+    : "No profile yet";
 
   const prefsSummary = [
     prefs.theme === "auto"

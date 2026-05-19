@@ -6,7 +6,7 @@ import {
   NUTRIENT_UNITS,
   getGuidelinesForAge,
 } from "@/lib/nutrients/guidelines";
-import { useUser } from "@/lib/hooks";
+import { useUser, useActiveBaby } from "@/lib/hooks";
 import { ageInMonths } from "@/lib/utils";
 
 /**
@@ -49,10 +49,11 @@ export function NutritionBreakdown({
   showPercentages?: boolean;
 }) {
   const user = useUser();
+  const baby = useActiveBaby();
   const factor = portionGrams / 100;
 
-  const goals = user
-    ? getGuidelinesForAge(ageInMonths(user.baby.birthdate), user.customGoals)
+  const goals = user && baby
+    ? getGuidelinesForAge(ageInMonths(baby.birthdate), user.customGoals)
     : null;
 
   function valueFor(key: NutrientKey): number {
@@ -73,7 +74,7 @@ export function NutritionBreakdown({
       <Section title="Other vitamins" keys={OTHER_VITAMINS} valueFor={valueFor} pctFor={pctFor} cols="grid-cols-3" tint="sky" />
       {goals && showPercentages && (
         <p className="px-1 text-[10px] text-stone-500">
-          % is the share of {user!.baby.name || "baby"}'s daily target at this portion.
+          % is the share of {baby?.name || "baby"}'s daily target at this portion.
         </p>
       )}
     </div>

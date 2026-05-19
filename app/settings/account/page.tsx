@@ -182,9 +182,9 @@ function Body() {
               Are you absolutely sure?
             </h3>
             <p className="mt-2 text-sm text-stone-600">
-              This wipes <strong>{user.baby.name || "your baby"}'s</strong>{" "}
-              profile and every food, feeding, and growth entry. This cannot be
-              undone.
+              This wipes <strong>{user.babies[0]?.name || "your baby"}'s</strong>{" "}
+              profile (and all other profiles you've added) and every food,
+              feeding, and growth entry. This cannot be undone.
             </p>
 
             <label className="mt-4 block">

@@ -14,6 +14,18 @@ export function hasTierAccess(userTier: PlanType, required: PlanType): boolean {
   return TIER_RANK[userTier] >= TIER_RANK[required];
 }
 
+/** Maximum number of baby/pregnancy profiles a user can track at once, per tier. */
+export const PROFILE_LIMITS: Record<PlanType, number> = {
+  free: 1,
+  plus: 4,
+  pro: Infinity,
+};
+
+/** True if a user on `tier` is allowed to add another profile given current count. */
+export function canAddProfile(tier: PlanType, currentCount: number): boolean {
+  return currentCount < PROFILE_LIMITS[tier];
+}
+
 export type AgeRange =
   | "0-6m"
   | "6-12m"
@@ -56,6 +68,8 @@ export type NutrientKey = keyof NutrientTotals;
 export interface NutrientGoals extends NutrientTotals {}
 
 export interface BabyProfile {
+  /** Stable id across localStorage + Supabase. Generated client-side as a UUID. */
+  id: string;
   name: string;
   birthdate: string;     // ISO date
   sex: "male" | "female" | "unspecified";
@@ -78,7 +92,14 @@ export interface UserProfile {
   acceptedDisclaimer: boolean;
   timezone: string;
   unitSystem: "metric" | "imperial";
-  baby: BabyProfile;
+  /**
+   * All profiles tracked by this account. Free users have at most 1; Plus
+   * users up to 4; Pro unlimited. The currently-selected profile is
+   * identified by `activeBabyId` and read via `useActiveBaby()`.
+   */
+  babies: BabyProfile[];
+  /** id of the currently-selected profile in `babies`. */
+  activeBabyId: string;
   customGoals?: Partial<NutrientGoals>;
   /** Unique short code for this user's referral link. */
   referralCode?: string;
@@ -92,6 +113,8 @@ export interface UserProfile {
 
 export interface FoodEntry {
   id: string;
+  /** Profile this meal was logged for. Backfilled to activeBabyId on first read for legacy data. */
+  babyId: string;
   date: string;          // YYYY-MM-DD (user TZ)
   loggedAt: string;      // ISO timestamp
   name: string;
@@ -109,6 +132,7 @@ export interface FoodEntry {
 
 export interface FeedingEntry {
   id: string;
+  babyId: string;
   type: FeedingType;
   durationMinutes?: number;
   ounces?: number;
@@ -118,6 +142,7 @@ export interface FeedingEntry {
 
 export interface GrowthEntry {
   id: string;
+  babyId: string;
   measuredAt: string;
   weightKg?: number;
   heightCm?: number;

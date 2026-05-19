@@ -5,7 +5,7 @@ import { Lock, Calendar, ChevronDown } from "lucide-react";
 import { useMemo, useState } from "react";
 import { AppShell } from "@/components/AppShell";
 import { NutritionBreakdown } from "@/components/NutritionBreakdown";
-import { useUser, useFoods } from "@/lib/hooks";
+import { useUser, useActiveBaby, useFoods } from "@/lib/hooks";
 import {
   addTotals,
   emptyTotals,
@@ -24,6 +24,7 @@ export default function HistoryPage() {
 
 function HistoryContent() {
   const user = useUser();
+  const baby = useActiveBaby();
   const foods = useFoods();
   const isPro = user?.planType === "pro";
   const [expandedDate, setExpandedDate] = useState<string | null>(null);
@@ -47,8 +48,8 @@ function HistoryContent() {
     return days;
   }, []);
 
-  if (!user) return null;
-  const months = ageInMonths(user.baby.birthdate);
+  if (!user || !baby) return null;
+  const months = ageInMonths(baby.birthdate);
   const goals = getGuidelinesForAge(months, user.customGoals);
 
   const dayTotals = last7Days.map(({ date, label }) => {
@@ -80,7 +81,7 @@ function HistoryContent() {
           7-day history
         </h1>
         <p className="mt-1 text-sm text-stone-500">
-          See how {user.baby.name}'s tracking is going. Tap a day for full nutrient details.
+          See how {baby.name}'s tracking is going. Tap a day for full nutrient details.
         </p>
       </div>
 

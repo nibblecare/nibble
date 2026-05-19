@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Heart } from "lucide-react";
-import { getUser, saveUser } from "@/lib/storage";
+import { getUser, saveUser, addBabyProfile } from "@/lib/storage";
 import { AllergyEditor } from "@/components/settings/AllergyEditor";
 import { ageInMonths, detectTimezone } from "@/lib/utils";
 import {
@@ -58,13 +58,10 @@ export default function OnboardingPage() {
           acceptedDisclaimer: false,
           timezone: detectTimezone(),
           unitSystem: "imperial",
-          baby: {
-            name: "",
-            birthdate: "",
-            sex: "unspecified",
-            allergies: [],
-            dietaryRestrictions: [],
-          },
+          // Empty profiles array — onboarding's finish() will populate it
+          // by calling addBabyProfile() once the user fills the form.
+          babies: [],
+          activeBabyId: "",
         });
       }
 
@@ -88,17 +85,16 @@ export default function OnboardingPage() {
     const user = getUser();
     if (!user) return;
 
-    // 1. Update localStorage (existing source of truth for the UI).
-    saveUser({
-      ...user,
-      acceptedDisclaimer,
-      baby: {
-        name: babyName.trim(),
-        birthdate,
-        sex,
-        allergies,
-        dietaryRestrictions: [],
-      },
+    // 1. Persist the disclaimer flag.
+    saveUser({ ...user, acceptedDisclaimer });
+
+    // 2. Create the user's first profile (adds to babies[] + sets active).
+    addBabyProfile({
+      name: babyName.trim(),
+      birthdate,
+      sex,
+      allergies,
+      dietaryRestrictions: [],
     });
 
     // 2. If Supabase is configured and the user is signed in, persist

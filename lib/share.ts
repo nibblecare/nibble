@@ -1,6 +1,6 @@
 "use client";
 
-import type { UserProfile } from "./types";
+import type { BabyProfile, UserProfile } from "./types";
 
 /**
  * Family invite link encoding.
@@ -21,7 +21,7 @@ export interface InvitePayload {
   planType: "free" | "plus" | "pro";
   timezone: string;
   unitSystem: "metric" | "imperial";
-  baby: UserProfile["baby"];
+  baby: BabyProfile;
   customGoals?: UserProfile["customGoals"];
   issuedAt: number;
 }
@@ -40,6 +40,10 @@ function fromBase64Url(token: string): string {
 }
 
 export function createInviteToken(user: UserProfile): string {
+  // Share the active profile only — invites are scoped to one baby at a time.
+  const active =
+    user.babies.find((b) => b.id === user.activeBabyId) ?? user.babies[0];
+  if (!active) throw new Error("Cannot create invite: no active profile");
   const payload: InvitePayload = {
     v: 1,
     inviterName: user.displayName ?? user.email,
@@ -47,7 +51,7 @@ export function createInviteToken(user: UserProfile): string {
     planType: user.planType,
     timezone: user.timezone,
     unitSystem: user.unitSystem,
-    baby: user.baby,
+    baby: active,
     customGoals: user.customGoals,
     issuedAt: Date.now(),
   };

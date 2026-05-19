@@ -20,7 +20,7 @@ import {
 import { AppShell } from "@/components/AppShell";
 import { ProGate } from "@/components/ProGate";
 import { Paywall } from "@/components/Paywall";
-import { useUser, useFoods, useGrowthEntries } from "@/lib/hooks";
+import { useUser, useActiveBaby, useFoods, useGrowthEntries } from "@/lib/hooks";
 import { buildAiContext } from "@/lib/ai-context";
 import { ageInMonths, todayISO } from "@/lib/utils";
 import {
@@ -30,7 +30,7 @@ import {
   NUTRIENT_LABELS,
 } from "@/lib/nutrients/guidelines";
 import { allergenLabel } from "@/lib/constants";
-import type { FoodEntry, NutrientKey, UserProfile } from "@/lib/types";
+import type { BabyProfile, FoodEntry, NutrientKey, UserProfile } from "@/lib/types";
 import { compressImageDataUrl } from "@/lib/image";
 import { compressVideo } from "@/lib/video-compress";
 import {
@@ -82,11 +82,12 @@ function AIChatRoute() {
  */
 function buildSuggestedPrompts(
   user: UserProfile | null,
+  baby: BabyProfile | null,
   todayFoods: FoodEntry[],
 ): string[] {
-  if (!user) return [];
-  const name = user.baby.name || "my baby";
-  const months = ageInMonths(user.baby.birthdate);
+  if (!user || !baby) return [];
+  const name = baby.name || "my baby";
+  const months = ageInMonths(baby.birthdate);
   const goals = getGuidelinesForAge(months, user.customGoals);
   const totals = todayFoods.reduce(
     (acc, f) => addTotals(acc, f.nutrition),
@@ -144,9 +145,9 @@ function buildSuggestedPrompts(
   }
 
   // Allergy-aware
-  if (user.baby.allergies.length > 0) {
+  if (baby.allergies.length > 0) {
     prompts.push(
-      `Foods to avoid with a ${allergenLabel(user.baby.allergies[0]).toLowerCase()} allergy?`,
+      `Foods to avoid with a ${allergenLabel(baby.allergies[0]).toLowerCase()} allergy?`,
     );
   }
 
@@ -156,6 +157,7 @@ function buildSuggestedPrompts(
 
 function ChatInterface() {
   const user = useUser();
+  const baby = useActiveBaby();
   const foods = useFoods();
   const growth = useGrowthEntries();
 
@@ -317,7 +319,7 @@ function ChatInterface() {
     setLoading(true);
     setStreamingText("");
 
-    const context = buildAiContext(user, foods, growth, todayISO());
+    const context = baby ? buildAiContext(user, baby, foods, growth, todayISO()) : "";
 
     // Build messages for API — include attachment on the latest message
     const history = [...messages, userMsg].map((m) => ({
@@ -474,6 +476,7 @@ function ChatInterface() {
               onPick={(t) => setInput(t)}
               prompts={buildSuggestedPrompts(
                 user ?? null,
+                baby ?? null,
                 foods.filter((f) => f.date === todayISO()),
               )}
             />

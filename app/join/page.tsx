@@ -59,6 +59,10 @@ function JoinForm() {
     if (!payload) return;
     if (!name.trim() || !email.trim()) return;
 
+    // Adopt the invited baby into the new user's profiles array.
+    // Preserve the original profile id so co-parents share the same record
+    // identity (important if/when Supabase sync ties to it).
+    const sharedBaby = { ...payload.baby };
     saveUser({
       email: email.trim(),
       displayName: name.trim(),
@@ -67,7 +71,8 @@ function JoinForm() {
       acceptedDisclaimer: true, // shown on this page
       timezone: detectTimezone() || payload.timezone,
       unitSystem: payload.unitSystem,
-      baby: payload.baby,
+      babies: [sharedBaby],
+      activeBabyId: sharedBaby.id,
       customGoals: payload.customGoals,
     });
     router.push("/dashboard");

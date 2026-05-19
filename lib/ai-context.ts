@@ -1,4 +1,4 @@
-import type { FoodEntry, GrowthEntry, UserProfile } from "./types";
+import type { BabyProfile, FoodEntry, GrowthEntry, UserProfile } from "./types";
 import {
   addTotals,
   emptyTotals,
@@ -15,11 +15,12 @@ import { ageInMonths, formatBabyAge } from "./utils";
  */
 export function buildAiContext(
   user: UserProfile,
+  baby: BabyProfile,
   allFoods: FoodEntry[],
   growth: GrowthEntry[],
   todayDate: string,
 ): string {
-  const months = ageInMonths(user.baby.birthdate);
+  const months = ageInMonths(baby.birthdate);
   const goals = getGuidelinesForAge(months, user.customGoals);
   const todayFoods = allFoods.filter((f) => f.date === todayDate);
   const todayTotals = todayFoods.reduce(
@@ -89,11 +90,11 @@ export function buildAiContext(
         : "TODDLER STAGE (12+ months). Standard age-appropriate foods. Still avoid whole nuts, popcorn, and hard candy under age 4.";
 
   return `# Baby profile
-Name: ${user.baby.name || "(unnamed)"}
-Age: ${formatBabyAge(user.baby.birthdate)} (${months} months)
-Sex: ${user.baby.sex}
-Allergies: ${user.baby.allergies.length ? user.baby.allergies.join(", ") : "none recorded"}
-Dietary restrictions: ${user.baby.dietaryRestrictions.length ? user.baby.dietaryRestrictions.join(", ") : "none"}
+Name: ${baby.name || "(unnamed)"}
+Age: ${formatBabyAge(baby.birthdate)} (${months} months)
+Sex: ${baby.sex}
+Allergies: ${baby.allergies.length ? baby.allergies.join(", ") : "none recorded"}
+Dietary restrictions: ${baby.dietaryRestrictions.length ? baby.dietaryRestrictions.join(", ") : "none"}
 Feeding stage: ${feedingStage}
 
 # Growth

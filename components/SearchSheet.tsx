@@ -21,7 +21,7 @@ import {
 } from "@/lib/utils";
 import { addFood } from "@/lib/storage";
 import { scaleTotals } from "@/lib/nutrients/guidelines";
-import { useUser } from "@/lib/hooks";
+import { useUser, useActiveBaby } from "@/lib/hooks";
 import {
   getCachedAiFood,
   setCachedAiFood,
@@ -44,6 +44,7 @@ export function SearchSheet({
   initialQuery?: string;
 }) {
   const user = useUser();
+  const baby = useActiveBaby();
   const [query, setQuery] = useState(initialQuery);
   const [selected, setSelected] = useState<FoodSearchResult | null>(null);
   const [curatedResults, setCuratedResults] = useState<FoodSearchResult[]>([]);
@@ -56,7 +57,7 @@ export function SearchSheet({
   const aiAbortRef = useRef<AbortController | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const babyMonths = user ? ageInMonths(user.baby.birthdate) : 0;
+  const babyMonths = baby ? ageInMonths(baby.birthdate) : 0;
 
   // Sync query from props
   useEffect(() => {
@@ -246,7 +247,7 @@ export function SearchSheet({
           <div className="space-y-2">
             {results.map((food) => {
               const ageCheck = isAgeAppropriate(babyMonths, food);
-              const allergens = user?.baby.allergies ?? [];
+              const allergens = baby?.allergies ?? [];
               const matchedAllergens = food.allergenTags.filter((a) =>
                 allergens.includes(a),
               );
@@ -346,6 +347,7 @@ function AddFoodModal({
   onClose: () => void;
   onSave: () => void;
 }) {
+  const activeBaby = useActiveBaby();
   const [portionGrams, setPortionGrams] = useState(food.defaultPortionGrams);
   const [loggedTime, setLoggedTime] = useState(nowTimeHHMM);
   const [saving, setSaving] = useState(false);
@@ -356,8 +358,14 @@ function AddFoodModal({
     setSaveError(null);
     const factor = portionGrams / 100;
     const nutrition = scaleTotals(food.nutritionPer100g, factor);
+    if (!activeBaby) {
+      setSaveError("No active profile — please create one first.");
+      setSaving(false);
+      return;
+    }
     const ok = addFood({
       id: generateId(),
+      babyId: activeBaby.id,
       date: todayISO(),
       loggedAt: isoForTimeToday(loggedTime),
       name: food.name,

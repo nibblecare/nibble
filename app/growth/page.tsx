@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Plus, X, Trash2, TrendingUp } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
-import { useUser, useGrowthEntries } from "@/lib/hooks";
+import { useUser, useActiveBaby, useGrowthEntries } from "@/lib/hooks";
 import { addGrowthEntry, deleteGrowthEntry } from "@/lib/storage";
 import { generateId, ageInMonths } from "@/lib/utils";
 
@@ -17,16 +17,17 @@ export default function GrowthPage() {
 
 function GrowthContent() {
   const user = useUser();
+  const baby = useActiveBaby();
   const entries = useGrowthEntries();
   const [adding, setAdding] = useState(false);
 
-  if (!user) return null;
-  const months = ageInMonths(user.baby.birthdate);
+  if (!user || !baby) return null;
+  const months = ageInMonths(baby.birthdate);
 
   // Latest values
   const latest = entries[entries.length - 1];
   const percentile = latest?.weightKg
-    ? estimateWeightPercentile(latest.weightKg, months, user.baby.sex)
+    ? estimateWeightPercentile(latest.weightKg, months, baby.sex)
     : null;
 
   return (
@@ -90,7 +91,7 @@ function GrowthContent() {
           </div>
           <p className="font-medium text-stone-700">No measurements yet</p>
           <p className="mt-1 text-sm text-stone-500">
-            Add {user.baby.name}'s first weigh-in to start tracking growth.
+            Add {baby.name}'s first weigh-in to start tracking growth.
           </p>
           <button
             onClick={() => setAdding(true)}
@@ -150,13 +151,19 @@ function GrowthContent() {
 }
 
 function AddGrowthModal({ onClose }: { onClose: () => void }) {
+  const baby = useActiveBaby();
   const [weight, setWeight] = useState("");
   const [height, setHeight] = useState("");
   const [head, setHead] = useState("");
 
   function save() {
+    if (!baby) {
+      onClose();
+      return;
+    }
     addGrowthEntry({
       id: generateId(),
+      babyId: baby.id,
       measuredAt: new Date().toISOString(),
       weightKg: weight ? parseFloat(weight) : undefined,
       heightCm: height ? parseFloat(height) : undefined,
