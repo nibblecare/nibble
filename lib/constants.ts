@@ -1,0 +1,99 @@
+export const APP_NAME = "Nibble";
+export const APP_TAGLINE = "Your AI-Powered Baby Nutrition Tracker";
+export const APP_SUBHEADLINE =
+  "Know your baby's growth, track your baby's meals, and stay on top of your nutrients — all in one place.";
+
+export const FREE_SCAN_LIMIT = 5;
+
+export const PRICING = {
+  // Legacy flat shape (Plus tier prices) — kept so existing Paywall / landing
+  // pages don't break. Prefer PRICING.plus / PRICING.pro below.
+  monthly: 20,
+  yearly: 120,
+  yearlySavingsPercent: 50,
+  plus: {
+    monthly: 20,
+    annual: 120,
+    annualSavingsPercent: 50,
+  },
+  pro: {
+    monthly: 100,
+    annual: 600,
+    annualSavingsPercent: 50,
+  },
+};
+
+export const FREE_FEATURES = [
+  "Basic calorie tracking",
+  "Food logging (up to 5 Snap & Scans/day)",
+  "Daily nutrient overview",
+  "7-day history",
+];
+
+export const PLUS_FEATURES = [
+  "Everything in Free",
+  "AI nutrition chat — up to 10 messages/day",
+  "AI medical image analysis (lab reports, growth charts, rashes)",
+  "Daily AI nutrition summaries",
+  "All nutrients customization",
+  "Detailed weekly reports",
+];
+
+export const PRO_FEATURES = [
+  "Everything in Plus",
+  "Unlimited AI nutrition chat",
+  "Unlimited AI doctor video consultations (symptom analysis)",
+  "Priority support",
+];
+
+
+export const STRIPE_PLACEHOLDER_MESSAGE =
+  "Connect your Stripe account to start accepting payments.";
+
+/** Emails auto-promoted to Pro on signup (for testing/demos). */
+export const PRO_ALLOWLIST = new Set<string>([
+  "jackylaiyc@gmail.com",
+]);
+
+export const COMMON_ALLERGENS = [
+  "milk",
+  "egg",
+  "peanut",
+  "tree-nut",
+  "soy",
+  "wheat",
+  "fish",
+  "shellfish",
+  "sesame",
+] as const;
+
+export const ALLERGEN_LABELS: Record<string, string> = {
+  milk: "Milk",
+  egg: "Egg",
+  peanut: "Peanut",
+  "tree-nut": "Tree Nut",
+  soy: "Soy",
+  wheat: "Wheat",
+  fish: "Fish",
+  shellfish: "Shellfish",
+  sesame: "Sesame",
+};
+
+/** Pretty-print any allergen (common or user-typed custom). */
+export function allergenLabel(key: string): string {
+  if (ALLERGEN_LABELS[key]) return ALLERGEN_LABELS[key];
+  // Title-case user-typed strings like "strawberry" → "Strawberry"
+  return key
+    .split(/[\s-]+/)
+    .map((w) => (w ? w[0].toUpperCase() + w.slice(1) : w))
+    .join(" ");
+}
+
+export const DIETARY_RESTRICTIONS = [
+  "vegetarian",
+  "vegan",
+  "kosher",
+  "halal",
+  "gluten-free",
+  "dairy-free",
+] as const;

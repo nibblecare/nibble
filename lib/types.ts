@@ -1,0 +1,145 @@
+export type PlanType = "free" | "plus" | "pro";
+
+/** Daily AI chat message limit for Plus tier. Pro is unlimited. */
+export const PLUS_DAILY_CHAT_LIMIT = 10;
+
+/** Tier ordering for "is tier X allowed where Y is required" checks. */
+export const TIER_RANK: Record<PlanType, number> = {
+  free: 0,
+  plus: 1,
+  pro: 2,
+};
+
+export function hasTierAccess(userTier: PlanType, required: PlanType): boolean {
+  return TIER_RANK[userTier] >= TIER_RANK[required];
+}
+
+export type AgeRange =
+  | "0-6m"
+  | "6-12m"
+  | "1-3y"
+  | "3-5y"
+  | "5-8y";
+
+export type MealCategory = "breakfast" | "lunch" | "dinner" | "snack";
+
+export type FoodSource = "usda" | "curated" | "snap-scan" | "manual";
+
+export type FeedingType =
+  | "breast-left"
+  | "breast-right"
+  | "breast-both"
+  | "formula"
+  | "pumped";
+
+export interface NutrientTotals {
+  calories: number;
+  protein: number;       // g
+  carbs: number;         // g
+  fat: number;           // g
+  fiber: number;         // g
+  water: number;         // ml
+  vitaminA: number;      // mcg
+  vitaminC: number;      // mg
+  vitaminD: number;      // mcg
+  vitaminB6: number;     // mg  — WHO problem nutrient (6-23m)
+  vitaminB12: number;    // mcg
+  riboflavin: number;    // mg  — WHO problem nutrient (6-23m)
+  folate: number;        // mcg — WHO problem nutrient
+  iron: number;          // mg  — WHO #1 priority
+  zinc: number;          // mg  — WHO priority
+  calcium: number;       // mg  — WHO priority
+}
+
+export type NutrientKey = keyof NutrientTotals;
+
+export interface NutrientGoals extends NutrientTotals {}
+
+export interface BabyProfile {
+  name: string;
+  birthdate: string;     // ISO date
+  sex: "male" | "female" | "unspecified";
+  allergies: string[];
+  dietaryRestrictions: string[];
+}
+
+export interface ReferralStats {
+  invitedCount: number;
+  monthsEarned: number;
+}
+
+export interface UserProfile {
+  email: string;
+  displayName?: string;
+  createdAt: string;
+  planType: PlanType;
+  /** ISO date when Pro expires (if earned via referrals). Omit = lifetime (e.g. allowlist or paid). */
+  planExpiresAt?: string;
+  acceptedDisclaimer: boolean;
+  timezone: string;
+  unitSystem: "metric" | "imperial";
+  baby: BabyProfile;
+  customGoals?: Partial<NutrientGoals>;
+  /** Unique short code for this user's referral link. */
+  referralCode?: string;
+  /** Referral code that brought this user here, if any. */
+  referredBy?: string;
+  /** Lifetime referral stats. */
+  referralStats?: ReferralStats;
+  /** A referral code this user has already redeemed (one-time). */
+  redeemedReferralCode?: string;
+}
+
+export interface FoodEntry {
+  id: string;
+  date: string;          // YYYY-MM-DD (user TZ)
+  loggedAt: string;      // ISO timestamp
+  name: string;
+  brand?: string;
+  source: FoodSource;
+  usdaFdcId?: string;
+  imageUrl?: string;
+  portionGrams: number;
+  portionLabel: string;  // e.g. "1 jar (113g)"
+  nutrition: NutrientTotals;
+  category?: MealCategory;
+  allergenTags: string[];
+  chokingHazardForUnder?: number; // age months threshold
+}
+
+export interface FeedingEntry {
+  id: string;
+  type: FeedingType;
+  durationMinutes?: number;
+  ounces?: number;
+  loggedAt: string;
+  date: string;
+}
+
+export interface GrowthEntry {
+  id: string;
+  measuredAt: string;
+  weightKg?: number;
+  heightCm?: number;
+  headCircumferenceCm?: number;
+}
+
+export interface UsageDoc {
+  date: string;
+  scans: number;
+  aiSuggestionsRequested: number;
+}
+
+export interface FoodSearchResult {
+  id: string;
+  name: string;
+  brand?: string;
+  source: FoodSource;
+  usdaFdcId?: string;
+  defaultPortionGrams: number;
+  defaultPortionLabel: string;
+  nutritionPer100g: NutrientTotals;
+  allergenTags: string[];
+  chokingHazardForUnder?: number;
+  ageAppropriate: { min: number; max?: number }; // months
+}
