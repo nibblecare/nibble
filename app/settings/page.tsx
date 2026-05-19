@@ -18,7 +18,7 @@ import { AppShell } from "@/components/AppShell";
 import { Paywall } from "@/components/Paywall";
 import { SettingsList } from "@/components/settings/SettingsList";
 import { SettingsItem } from "@/components/settings/SettingsItem";
-import { useUser, useActiveBaby } from "@/lib/hooks";
+import { useUser, useActiveBaby, useBabies } from "@/lib/hooks";
 import { usePreferences, notificationSummary } from "@/lib/preferences";
 import { ageInMonths, formatBabyAge } from "@/lib/utils";
 import { daysUntilProExpires } from "@/lib/referrals";
@@ -37,6 +37,7 @@ function SettingsContent() {
   const router = useRouter();
   const user = useUser();
   const baby = useActiveBaby();
+  const babies = useBabies();
   const prefs = usePreferences();
   const [paywall, setPaywall] = useState(false);
 
@@ -46,18 +47,20 @@ function SettingsContent() {
   // ageMonths used by feature-availability checks below (kept for future use)
   void (baby ? ageInMonths(baby.birthdate) : 0);
 
-  // Summary chips for each section
-  const babySummary = baby
-    ? [
-        baby.name || "Unnamed",
-        baby.birthdate ? formatBabyAge(baby.birthdate) : null,
-        baby.allergies.length > 0
-          ? `${baby.allergies.length} allerg${baby.allergies.length === 1 ? "y" : "ies"}`
-          : null,
-      ]
-        .filter(Boolean)
-        .join(" · ")
-    : "No profile yet";
+  // Summary chip — adapts to single vs multi-profile.
+  const babySummary = !baby
+    ? "No profile yet"
+    : babies.length === 1
+      ? [
+          baby.name || "Unnamed",
+          baby.birthdate ? formatBabyAge(baby.birthdate) : null,
+          baby.allergies.length > 0
+            ? `${baby.allergies.length} allerg${baby.allergies.length === 1 ? "y" : "ies"}`
+            : null,
+        ]
+          .filter(Boolean)
+          .join(" · ")
+      : `${babies.length} profiles · ${baby.name} active`;
 
   const prefsSummary = [
     prefs.theme === "auto"
@@ -142,7 +145,7 @@ function SettingsContent() {
         <SettingsItem
           icon={<Baby size={18} />}
           tint="bg-peach-100 text-peach-600"
-          label="Baby profile"
+          label={babies.length > 1 ? "Profiles" : "Baby profile"}
           value={babySummary}
           href="/settings/baby"
         />
