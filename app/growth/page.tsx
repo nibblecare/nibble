@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Plus, X, Trash2, TrendingUp } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
+import { ProfileSwitcher } from "@/components/ProfileSwitcher";
 import { useUser, useActiveBaby, useGrowthEntries } from "@/lib/hooks";
 import { addGrowthEntry, deleteGrowthEntry } from "@/lib/storage";
 import { generateId, ageInMonths } from "@/lib/utils";
@@ -32,8 +33,8 @@ function GrowthContent() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0 flex-1">
           <h1 className="font-display text-2xl font-semibold text-stone-900">
             Growth tracking
           </h1>
@@ -41,12 +42,15 @@ function GrowthContent() {
             Weight, height, and head circumference
           </p>
         </div>
-        <button
-          onClick={() => setAdding(true)}
-          className="flex items-center gap-2 rounded-full bg-peach-500 px-5 py-2.5 font-semibold text-white shadow-md transition hover:bg-peach-600"
-        >
-          <Plus size={18} /> Log
-        </button>
+        <div className="flex flex-shrink-0 items-center gap-2">
+          <ProfileSwitcher />
+          <button
+            onClick={() => setAdding(true)}
+            className="flex items-center gap-2 rounded-full bg-peach-500 px-4 py-2 font-semibold text-white shadow-md transition hover:bg-peach-600"
+          >
+            <Plus size={16} /> Log
+          </button>
+        </div>
       </div>
 
       {/* Latest stats */}

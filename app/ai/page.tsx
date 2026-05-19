@@ -20,6 +20,7 @@ import {
 import { AppShell } from "@/components/AppShell";
 import { ProGate } from "@/components/ProGate";
 import { Paywall } from "@/components/Paywall";
+import { ProfileSwitcher } from "@/components/ProfileSwitcher";
 import { useUser, useActiveBaby, useFoods, useGrowthEntries } from "@/lib/hooks";
 import { buildAiContext } from "@/lib/ai-context";
 import { ageInMonths, todayISO } from "@/lib/utils";
@@ -449,21 +450,23 @@ function ChatInterface() {
       {/* Main */}
       <div className="flex min-h-0 flex-1 flex-col">
         {/* Top bar */}
-        <div className="flex items-center justify-between border-b border-stone-100 px-4 py-3">
+        <div className="flex items-center justify-between gap-2 border-b border-stone-100 px-4 py-3">
           <button
             onClick={() => setSidebarOpen(true)}
-            className="rounded-full p-1 text-stone-600 hover:bg-stone-100 md:hidden"
+            className="flex-shrink-0 rounded-full p-1 text-stone-600 hover:bg-stone-100 md:hidden"
           >
             <Menu size={20} />
           </button>
-          <p className="truncate font-display text-sm font-semibold">
+          <p className="min-w-0 flex-1 truncate font-display text-sm font-semibold">
             {activeThreadId
               ? threads.find((t) => t.id === activeThreadId)?.title ?? "Chat"
               : "New chat"}
           </p>
+          <ProfileSwitcher />
           <button
             onClick={startNewThread}
-            className="rounded-full p-1 text-stone-600 hover:bg-stone-100"
+            className="flex-shrink-0 rounded-full p-1 text-stone-600 hover:bg-stone-100"
+            aria-label="New chat"
           >
             <Plus size={20} />
           </button>

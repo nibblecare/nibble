@@ -5,6 +5,7 @@ import { Lock, Calendar, ChevronDown } from "lucide-react";
 import { useMemo, useState } from "react";
 import { AppShell } from "@/components/AppShell";
 import { NutritionBreakdown } from "@/components/NutritionBreakdown";
+import { ProfileSwitcher } from "@/components/ProfileSwitcher";
 import { useUser, useActiveBaby, useFoods } from "@/lib/hooks";
 import {
   addTotals,
@@ -76,13 +77,18 @@ function HistoryContent() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="font-display text-2xl font-semibold text-stone-900">
-          7-day history
-        </h1>
-        <p className="mt-1 text-sm text-stone-500">
-          See how {baby.name}'s tracking is going. Tap a day for full nutrient details.
-        </p>
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0 flex-1">
+          <h1 className="font-display text-2xl font-semibold text-stone-900">
+            7-day history
+          </h1>
+          <p className="mt-1 text-sm text-stone-500">
+            See how {baby.name}'s tracking is going. Tap a day for full nutrient details.
+          </p>
+        </div>
+        <div className="flex-shrink-0">
+          <ProfileSwitcher />
+        </div>
       </div>
 
       {/* Weekly Report - Pro */}
