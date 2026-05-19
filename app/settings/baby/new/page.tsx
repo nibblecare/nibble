@@ -69,7 +69,9 @@ function AddProfileForm() {
     setError(null);
     setSaving(true);
 
-    // 1. Server-side tier-cap check (authoritative).
+    // 1. Server-side tier-cap check (authoritative for the cap; not for
+    //    other errors — those fall through to a local-only save so a
+    //    transient backend issue never blocks adding a profile).
     try {
       const res = await fetch("/api/profiles/add", {
         method: "POST",
@@ -83,23 +85,24 @@ function AddProfileForm() {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.ok) {
+        // Hard block: tier cap is the only error we trust the server on.
         if (data?.error === "tier_cap_reached") {
           setSaving(false);
           setPaywallOpen(true);
           return;
         }
-        if (res.status === 401) {
-          // No Supabase session — fall through to local-only mode below.
-          // This keeps single-user dev mode working without an account.
-        } else {
-          setError("Couldn't save the profile. Please try again.");
-          setSaving(false);
-          return;
-        }
+        // For everything else (401 unauthed, 500 server error, 400 bad
+        // input, network failure) log it and fall through to local save.
+        // Local-only mode is a valid path — users without a Supabase
+        // session can still use the app from a single device.
+        console.warn(
+          "[add-profile] server save failed, falling back to local",
+          res.status,
+          data,
+        );
       }
-    } catch {
-      // Network error — fall back to local save below so users can still
-      // operate offline.
+    } catch (e) {
+      console.warn("[add-profile] network error, falling back to local", e);
     }
 
     // 2. Mirror to localStorage. This also sets the new profile as active.
