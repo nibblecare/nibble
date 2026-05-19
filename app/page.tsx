@@ -17,6 +17,7 @@ import {
   PLUS_FEATURES,
   PRO_FEATURES,
 } from "@/lib/constants";
+import { LandingGoogleButton } from "@/components/LandingGoogleButton";
 
 export default function LandingPage() {
   return (
@@ -29,7 +30,7 @@ export default function LandingPage() {
             {APP_NAME}
           </span>
         </div>
-        <nav className="flex items-center gap-6 text-sm">
+        <nav className="flex items-center gap-4 text-sm sm:gap-6">
           <Link
             href="#features"
             className="hidden text-stone-600 hover:text-stone-900 sm:inline"
@@ -42,18 +43,7 @@ export default function LandingPage() {
           >
             Pricing
           </Link>
-          <Link
-            href="/login"
-            className="text-stone-600 hover:text-stone-900"
-          >
-            Log in
-          </Link>
-          <Link
-            href="/signup"
-            className="rounded-full bg-peach-500 px-4 py-2 font-medium text-white shadow-sm transition hover:bg-peach-600"
-          >
-            Get Started
-          </Link>
+          <LandingGoogleButton />
         </nav>
       </header>
 
