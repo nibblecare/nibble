@@ -31,7 +31,7 @@ export default function AddProfilePage() {
   return (
     <SettingsSubPage
       title="Add a profile"
-      subtitle="Track another baby, twins, or a pregnancy"
+      subtitle="Track another baby or a pregnancy"
     >
       <AddProfileForm />
     </SettingsSubPage>
@@ -152,7 +152,7 @@ function AddProfileForm() {
           </h2>
           <p className="mt-2 text-sm text-stone-600">
             {tier === "free"
-              ? "Upgrade to Plus to track up to 4 profiles — perfect for twins or a pregnancy alongside an existing baby."
+              ? "Upgrade to Plus to track up to 4 profiles — perfect for a pregnancy alongside an existing baby."
               : "Upgrade to Pro to remove the cap and track unlimited profiles."}
           </p>
           <button

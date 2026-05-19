@@ -192,7 +192,7 @@ function ProfileSheet({
               <div className="min-w-0 flex-1">
                 <p className="font-medium text-stone-900">Add another profile</p>
                 <p className="text-xs text-stone-500">
-                  Another baby, twins, or a pregnancy
+                  Another baby or a pregnancy
                 </p>
               </div>
             </Link>
