@@ -50,6 +50,11 @@ function AddProfileForm() {
   const [name, setName] = useState("");
   const [birthdate, setBirthdate] = useState("");
   const [dueDate, setDueDate] = useState("");
+  // Pregnancy can be entered via due date (default) or last menstrual
+  // period (LMP). LMP is for very-early pregnancy users who haven't had
+  // their first OB visit yet and don't know an EDD.
+  const [pregInput, setPregInput] = useState<"edd" | "lmp">("edd");
+  const [lmp, setLmp] = useState("");
   const [sex, setSex] = useState<"male" | "female" | "unspecified">(
     "unspecified",
   );
@@ -70,12 +75,18 @@ function AddProfileForm() {
   async function save() {
     // Different fields are required per mode.
     if (!name.trim()) {
-      setError(isPregnancy ? "Name is required." : "Name is required.");
+      setError("Name is required.");
       return;
     }
-    if (isPregnancy && !dueDate) {
-      setError("Expected due date is required.");
-      return;
+    if (isPregnancy) {
+      if (pregInput === "edd" && !dueDate) {
+        setError("Expected due date is required.");
+        return;
+      }
+      if (pregInput === "lmp" && !lmp) {
+        setError("Last menstrual period is required.");
+        return;
+      }
     }
     if (!isPregnancy && !birthdate) {
       setError("Birthday is required.");
@@ -84,22 +95,21 @@ function AddProfileForm() {
     setError(null);
     setSaving(true);
 
-    // Common payload — pregnancy mode sends dueDate + isPregnancy=true and
-    // leaves birthdate empty; the dashboard branches on `isPregnancy` to
-    // render gestational age instead of months-since-birth.
+    // Pregnancy mode sends EITHER dueDate or lastMenstrualPeriod (not both)
+    // — server/storage tolerate whichever is supplied; gestationalWeeks()
+    // prefers LMP if it's present (more accurate when known).
     const payload = isPregnancy
       ? {
           name: name.trim(),
-          isPregnancy: true,
-          dueDate,
-          // Empty values for fields the form skips in pregnancy mode.
+          isPregnancy: true as const,
+          ...(pregInput === "edd" ? { dueDate } : { lastMenstrualPeriod: lmp }),
           birthdate: "",
           sex: "unspecified" as const,
           allergies: [] as string[],
         }
       : {
           name: name.trim(),
-          isPregnancy: false,
+          isPregnancy: false as const,
           birthdate,
           sex,
           allergies,
@@ -137,7 +147,12 @@ function AddProfileForm() {
       allergies: payload.allergies,
       dietaryRestrictions: [],
       ...(isPregnancy
-        ? { isPregnancy: true, dueDate }
+        ? {
+            isPregnancy: true,
+            ...(pregInput === "edd"
+              ? { dueDate }
+              : { lastMenstrualPeriod: lmp }),
+          }
         : {}),
     });
 
@@ -191,9 +206,14 @@ function AddProfileForm() {
 
   // === Allowed: render the form. ===
   const ageLabel = birthdate ? formatBabyAge(birthdate) : "";
-  const gestLabel = dueDate ? formatGestationalAge({ dueDate }) : "";
+  const gestLabel =
+    pregInput === "edd" && dueDate
+      ? formatGestationalAge({ dueDate })
+      : pregInput === "lmp" && lmp
+        ? formatGestationalAge({ lmp })
+        : "";
   const canSave = isPregnancy
-    ? Boolean(name.trim() && dueDate) && !saving
+    ? Boolean(name.trim() && (pregInput === "edd" ? dueDate : lmp)) && !saving
     : Boolean(name.trim() && birthdate) && !saving;
 
   return (
@@ -250,36 +270,83 @@ function AddProfileForm() {
         </label>
 
         {isPregnancy ? (
-          // Pregnancy mode: due date input.
-          <label className="mt-4 block">
-            <span className="mb-1 block text-sm font-medium text-stone-700">
-              Expected due date
-            </span>
-            <input
-              type="date"
-              value={dueDate}
-              onChange={(e) => setDueDate(e.target.value)}
-              min={new Date().toISOString().split("T")[0]}
-              max={(() => {
-                const d = new Date();
-                d.setMonth(d.getMonth() + 10);
-                return d.toISOString().split("T")[0];
-              })()}
-              className="w-full rounded-xl border border-stone-200 bg-cream-50 px-4 py-3 text-stone-900 focus:border-lilac-300 focus:outline-none focus:ring-2 focus:ring-lilac-200"
-            />
-            {gestLabel && (
-              <p className="mt-1 flex items-center gap-1.5 text-xs text-lilac-500">
-                <Heart size={12} /> {gestLabel} · LMP estimate{" "}
-                {dueDate
-                  ? (() => {
-                      const d = new Date(dueDate);
-                      d.setDate(d.getDate() - 280);
-                      return d.toISOString().slice(0, 10);
-                    })()
-                  : "—"}
-              </p>
+          // Pregnancy mode: EDD by default, LMP as fallback.
+          <div className="mt-4">
+            {pregInput === "edd" ? (
+              <label className="block">
+                <span className="mb-1 block text-sm font-medium text-stone-700">
+                  Expected due date
+                </span>
+                <input
+                  type="date"
+                  value={dueDate}
+                  onChange={(e) => setDueDate(e.target.value)}
+                  min={new Date().toISOString().split("T")[0]}
+                  max={(() => {
+                    const d = new Date();
+                    d.setMonth(d.getMonth() + 10);
+                    return d.toISOString().split("T")[0];
+                  })()}
+                  className="w-full rounded-xl border border-stone-200 bg-cream-50 px-4 py-3 text-stone-900 focus:border-lilac-300 focus:outline-none focus:ring-2 focus:ring-lilac-200"
+                />
+                {gestLabel && (
+                  <p className="mt-1 flex items-center gap-1.5 text-xs text-lilac-500">
+                    <Heart size={12} /> {gestLabel}
+                  </p>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPregInput("lmp");
+                    setDueDate("");
+                  }}
+                  className="mt-2 text-xs font-medium text-lilac-500 hover:text-lilac-600 hover:underline"
+                >
+                  Don&apos;t know your due date yet? Use last menstrual period →
+                </button>
+              </label>
+            ) : (
+              <label className="block">
+                <span className="mb-1 block text-sm font-medium text-stone-700">
+                  First day of last menstrual period (LMP)
+                </span>
+                <input
+                  type="date"
+                  value={lmp}
+                  onChange={(e) => setLmp(e.target.value)}
+                  max={new Date().toISOString().split("T")[0]}
+                  min={(() => {
+                    const d = new Date();
+                    d.setMonth(d.getMonth() - 10);
+                    return d.toISOString().split("T")[0];
+                  })()}
+                  className="w-full rounded-xl border border-stone-200 bg-cream-50 px-4 py-3 text-stone-900 focus:border-lilac-300 focus:outline-none focus:ring-2 focus:ring-lilac-200"
+                />
+                {gestLabel && (
+                  <p className="mt-1 flex items-center gap-1.5 text-xs text-lilac-500">
+                    <Heart size={12} /> {gestLabel} · est. due{" "}
+                    {lmp
+                      ? (() => {
+                          const d = new Date(lmp);
+                          d.setDate(d.getDate() + 280);
+                          return d.toISOString().slice(0, 10);
+                        })()
+                      : "—"}
+                  </p>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPregInput("edd");
+                    setLmp("");
+                  }}
+                  className="mt-2 text-xs font-medium text-lilac-500 hover:text-lilac-600 hover:underline"
+                >
+                  ← Use expected due date instead
+                </button>
+              </label>
             )}
-          </label>
+          </div>
         ) : (
           // Baby mode: birthday + sex.
           <>
