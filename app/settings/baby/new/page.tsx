@@ -258,7 +258,7 @@ function AddProfileForm() {
           <input
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder={isPregnancy ? "Working name (you can change later)" : "e.g. Liam"}
+            placeholder={isPregnancy ? "Name (You can change later)" : "e.g. Liam"}
             autoFocus
             className="w-full rounded-xl border border-stone-200 bg-cream-50 px-4 py-3 text-stone-900 placeholder:text-stone-400 focus:border-peach-300 focus:outline-none focus:ring-2 focus:ring-peach-200"
           />
