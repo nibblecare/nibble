@@ -34,6 +34,10 @@ interface AddProfileBody {
   birthdate?: unknown;
   sex?: unknown;
   allergies?: unknown;
+  // Pregnancy-mode fields
+  isPregnancy?: unknown;
+  dueDate?: unknown;
+  lastMenstrualPeriod?: unknown;
 }
 
 export async function POST(req: Request) {
@@ -56,20 +60,63 @@ export async function POST(req: Request) {
   const allergies = Array.isArray(body.allergies)
     ? body.allergies.filter((a): a is string => typeof a === "string")
     : [];
+  const isPregnancy = body.isPregnancy === true;
+  const dueDate =
+    typeof body.dueDate === "string" && body.dueDate ? body.dueDate : null;
+  const lastMenstrualPeriod =
+    typeof body.lastMenstrualPeriod === "string" && body.lastMenstrualPeriod
+      ? body.lastMenstrualPeriod
+      : null;
 
-  if (!name || !birthdate) {
+  if (!name) {
     return NextResponse.json(
-      { ok: false, error: "invalid_input" },
+      { ok: false, error: "invalid_input", detail: "name required" },
       { status: 400 },
     );
   }
-  // Birthdate must be a valid ISO date string and not in the future.
-  const birthMs = Date.parse(birthdate);
-  if (Number.isNaN(birthMs) || birthMs > Date.now()) {
-    return NextResponse.json(
-      { ok: false, error: "invalid_input" },
-      { status: 400 },
-    );
+  if (isPregnancy) {
+    // Pregnancy mode: must have at least due date OR LMP, and the date(s)
+    // must be valid. Plausible window: dueDate up to 10 months in future,
+    // LMP up to 10 months in past.
+    if (!dueDate && !lastMenstrualPeriod) {
+      return NextResponse.json(
+        { ok: false, error: "invalid_input", detail: "due date or LMP required" },
+        { status: 400 },
+      );
+    }
+    if (dueDate) {
+      const t = Date.parse(dueDate);
+      if (Number.isNaN(t)) {
+        return NextResponse.json(
+          { ok: false, error: "invalid_input", detail: "bad due date" },
+          { status: 400 },
+        );
+      }
+    }
+    if (lastMenstrualPeriod) {
+      const t = Date.parse(lastMenstrualPeriod);
+      if (Number.isNaN(t)) {
+        return NextResponse.json(
+          { ok: false, error: "invalid_input", detail: "bad LMP" },
+          { status: 400 },
+        );
+      }
+    }
+  } else {
+    // Baby mode: birthdate is required and must be a valid past date.
+    if (!birthdate) {
+      return NextResponse.json(
+        { ok: false, error: "invalid_input", detail: "birthdate required" },
+        { status: 400 },
+      );
+    }
+    const birthMs = Date.parse(birthdate);
+    if (Number.isNaN(birthMs) || birthMs > Date.now()) {
+      return NextResponse.json(
+        { ok: false, error: "invalid_input", detail: "bad birthdate" },
+        { status: 400 },
+      );
+    }
   }
 
   // 2. Identify the caller via the user-auth client (RLS applies).
@@ -158,17 +205,28 @@ export async function POST(req: Request) {
     );
   }
 
-  // 6. Insert the baby row.
+  // 6. Insert the baby row. Pregnancy-mode rows leave birthdate NULL (the
+  //    0003 migration drops the NOT NULL constraint and adds the pregnancy
+  //    columns + CHECK constraint).
+  const insertRow: Record<string, unknown> = {
+    user_id: userId,
+    name,
+    sex: isPregnancy ? "unspecified" : sex,
+    allergies: isPregnancy ? [] : allergies,
+    dietary_restrictions: [],
+    is_pregnancy: isPregnancy,
+  };
+  if (isPregnancy) {
+    insertRow.birthdate = null;
+    if (dueDate) insertRow.due_date = dueDate;
+    if (lastMenstrualPeriod) insertRow.last_menstrual_period = lastMenstrualPeriod;
+  } else {
+    insertRow.birthdate = birthdate;
+  }
+
   const { data: inserted, error: insertError } = await admin
     .from("babies")
-    .insert({
-      user_id: userId,
-      name,
-      birthdate,
-      sex,
-      allergies,
-      dietary_restrictions: [],
-    })
+    .insert(insertRow)
     .select()
     .single();
   if (insertError) {

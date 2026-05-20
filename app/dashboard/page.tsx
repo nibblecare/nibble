@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
-import { Camera, Plus, Baby, Trash2, Search } from "lucide-react";
+import { Camera, Plus, Baby, Trash2, Search, Heart } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { NutrientRing } from "@/components/NutrientRing";
 import { NutrientBar } from "@/components/NutrientBar";
@@ -18,7 +18,13 @@ import {
   NUTRIENT_LABELS,
   NUTRIENT_UNITS,
 } from "@/lib/nutrients/guidelines";
-import { ageInMonths, formatBabyAge, formatTime } from "@/lib/utils";
+import {
+  ageInMonths,
+  formatBabyAge,
+  formatTime,
+  formatGestationalAge,
+} from "@/lib/utils";
+import { hasPregnancyData } from "@/lib/types";
 import { deleteFood } from "@/lib/storage";
 
 export default function DashboardPage() {
@@ -45,7 +51,12 @@ function DashboardContent() {
 
 
   if (!user || !baby) return null;
-  const months = ageInMonths(baby.birthdate);
+  const pregnancy = hasPregnancyData(baby);
+  // For pregnancy profiles we don't yet have WHO-aligned nutrient targets
+  // wired in (separate follow-up). Fall back to 6-12m baby targets so the
+  // dashboard renders sane numbers — the pregnancy banner above tells the
+  // user they're in pregnancy mode so the targets aren't misleading.
+  const months = pregnancy ? 6 : ageInMonths(baby.birthdate);
   const goals = getGuidelinesForAge(months, user.customGoals);
   const totals = foods.reduce(
     (acc, f) => addTotals(acc, f.nutrition),
@@ -68,13 +79,38 @@ function DashboardContent() {
             {baby.name}'s day
           </h1>
           <p className="mt-1 flex items-center gap-1.5 text-sm text-stone-600">
-            <Baby size={14} /> {formatBabyAge(baby.birthdate)}
+            {pregnancy ? (
+              <>
+                <Heart size={14} className="text-lilac-400" />
+                {formatGestationalAge({
+                  dueDate: baby.dueDate,
+                  lmp: baby.lastMenstrualPeriod,
+                })}
+              </>
+            ) : (
+              <>
+                <Baby size={14} /> {formatBabyAge(baby.birthdate)}
+              </>
+            )}
           </p>
         </div>
         <div className="flex-shrink-0">
           <ProfileSwitcher />
         </div>
       </div>
+
+      {pregnancy && (
+        <div className="rounded-2xl bg-gradient-to-r from-lilac-100 via-cream-50 to-mint-100 p-4 text-sm text-stone-700 ring-1 ring-lilac-200">
+          <p className="flex items-center gap-1.5 font-semibold text-lilac-500">
+            <Heart size={14} />
+            Pregnancy mode
+          </p>
+          <p className="mt-1 text-xs text-stone-600">
+            Daily targets shown below use general guidelines — pregnancy-specific
+            WHO/IOM targets are coming soon. For now, log meals to track variety.
+          </p>
+        </div>
+      )}
 
       {/* AI daily summary (Pro) */}
       <DailySummaryBanner />

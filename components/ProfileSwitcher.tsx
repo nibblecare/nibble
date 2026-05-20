@@ -2,11 +2,17 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Baby, Check, ChevronDown, Plus, Sparkles, X } from "lucide-react";
+import { Baby, Check, ChevronDown, Heart, Plus, Sparkles, X } from "lucide-react";
 import { useBabies, useActiveBaby, useUser } from "@/lib/hooks";
 import { setActiveBabyId } from "@/lib/storage";
-import { canAddProfile, PROFILE_LIMITS, type BabyProfile, type PlanType } from "@/lib/types";
-import { formatBabyAge } from "@/lib/utils";
+import {
+  canAddProfile,
+  hasPregnancyData,
+  PROFILE_LIMITS,
+  type BabyProfile,
+  type PlanType,
+} from "@/lib/types";
+import { formatBabyAge, formatGestationalAge } from "@/lib/utils";
 import { Paywall } from "@/components/Paywall";
 
 /**
@@ -56,7 +62,11 @@ export function ProfileSwitcher() {
         aria-label={`Active profile: ${active.name}. Tap to switch.`}
         className="inline-flex max-w-full items-center gap-2 rounded-full bg-white px-3 py-1.5 text-sm font-medium text-stone-800 shadow-sm ring-1 ring-stone-200 transition hover:bg-stone-50 active:scale-[0.98]"
       >
-        <Baby size={14} className="flex-shrink-0 text-peach-500" />
+        {hasPregnancyData(active) ? (
+          <Heart size={14} className="flex-shrink-0 text-lilac-400" />
+        ) : (
+          <Baby size={14} className="flex-shrink-0 text-peach-500" />
+        )}
         <span className="truncate">{active.name || "Baby"}</span>
         <ChevronDown size={14} className="flex-shrink-0 text-stone-400" />
       </button>
@@ -152,23 +162,39 @@ function ProfileSheet({
                     isActive ? "bg-peach-50" : "hover:bg-stone-50"
                   }`}
                 >
-                  <div
-                    className={`flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full ${
-                      isActive
-                        ? "bg-peach-500 text-white"
-                        : "bg-stone-100 text-stone-500"
-                    }`}
-                  >
-                    <Baby size={18} />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate font-medium text-stone-900">
-                      {b.name || "Unnamed"}
-                    </p>
-                    <p className="truncate text-xs text-stone-500">
-                      {b.birthdate ? formatBabyAge(b.birthdate) : "No birthdate"}
-                    </p>
-                  </div>
+                  {(() => {
+                    const isPreg = hasPregnancyData(b);
+                    return (
+                      <>
+                        <div
+                          className={`flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full ${
+                            isActive
+                              ? isPreg
+                                ? "bg-lilac-400 text-white"
+                                : "bg-peach-500 text-white"
+                              : "bg-stone-100 text-stone-500"
+                          }`}
+                        >
+                          {isPreg ? <Heart size={18} /> : <Baby size={18} />}
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate font-medium text-stone-900">
+                            {b.name || "Unnamed"}
+                          </p>
+                          <p className="truncate text-xs text-stone-500">
+                            {isPreg
+                              ? formatGestationalAge({
+                                  dueDate: b.dueDate,
+                                  lmp: b.lastMenstrualPeriod,
+                                })
+                              : b.birthdate
+                                ? formatBabyAge(b.birthdate)
+                                : "No birthdate"}
+                          </p>
+                        </div>
+                      </>
+                    );
+                  })()}
                   {isActive && (
                     <Check size={18} className="flex-shrink-0 text-peach-500" />
                   )}

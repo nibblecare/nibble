@@ -2,13 +2,18 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { Baby, Plus, ChevronRight, Check, Trash2, Lock } from "lucide-react";
+import { Baby, Plus, ChevronRight, Check, Trash2, Lock, Heart } from "lucide-react";
 import { SettingsSubPage } from "@/components/settings/SubPageShell";
 import { Paywall } from "@/components/Paywall";
 import { useUser, useBabies, useActiveBaby } from "@/lib/hooks";
 import { setActiveBabyId, deleteBabyProfile } from "@/lib/storage";
-import { canAddProfile, PROFILE_LIMITS, type PlanType } from "@/lib/types";
-import { formatBabyAge } from "@/lib/utils";
+import {
+  canAddProfile,
+  hasPregnancyData,
+  PROFILE_LIMITS,
+  type PlanType,
+} from "@/lib/types";
+import { formatBabyAge, formatGestationalAge } from "@/lib/utils";
 
 /**
  * /settings/baby — Manage profiles.
@@ -62,6 +67,15 @@ function BabyManager() {
         <ul className="divide-y divide-stone-100">
           {babies.map((b) => {
             const isActive = active?.id === b.id;
+            const isPreg = hasPregnancyData(b);
+            const ageOrWeeks = isPreg
+              ? formatGestationalAge({
+                  dueDate: b.dueDate,
+                  lmp: b.lastMenstrualPeriod,
+                })
+              : b.birthdate
+                ? formatBabyAge(b.birthdate)
+                : "No birthdate";
             return (
               <li key={b.id} className="group">
                 <div className="flex items-center gap-3 px-3 py-3">
@@ -72,11 +86,13 @@ function BabyManager() {
                     <div
                       className={`flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full ${
                         isActive
-                          ? "bg-peach-500 text-white"
+                          ? isPreg
+                            ? "bg-lilac-400 text-white"
+                            : "bg-peach-500 text-white"
                           : "bg-stone-100 text-stone-500"
                       }`}
                     >
-                      <Baby size={20} />
+                      {isPreg ? <Heart size={20} /> : <Baby size={20} />}
                     </div>
                     <div className="min-w-0 flex-1">
                       <p className="flex items-center gap-2 truncate font-medium text-stone-900">
@@ -86,10 +102,16 @@ function BabyManager() {
                             <Check size={10} /> Active
                           </span>
                         )}
+                        {isPreg && !isActive && (
+                          <span className="rounded-full bg-lilac-100 px-2 py-0.5 text-[10px] font-semibold text-lilac-500">
+                            Pregnancy
+                          </span>
+                        )}
                       </p>
                       <p className="truncate text-xs text-stone-500">
-                        {b.birthdate ? formatBabyAge(b.birthdate) : "No birthdate"}
-                        {b.allergies.length > 0 &&
+                        {ageOrWeeks}
+                        {!isPreg &&
+                          b.allergies.length > 0 &&
                           ` · ${b.allergies.length} allergen${b.allergies.length === 1 ? "" : "s"}`}
                       </p>
                     </div>

@@ -67,14 +67,38 @@ export type NutrientKey = keyof NutrientTotals;
 
 export interface NutrientGoals extends NutrientTotals {}
 
+export type PregnancyTrimester = 1 | 2 | 3;
+
 export interface BabyProfile {
   /** Stable id across localStorage + Supabase. Generated client-side as a UUID. */
   id: string;
   name: string;
-  birthdate: string;     // ISO date
+  /**
+   * ISO date. Empty string ("") while in pregnancy mode (baby not born
+   * yet). Use `hasPregnancyData()` to narrow on this safely.
+   */
+  birthdate: string;
   sex: "male" | "female" | "unspecified";
   allergies: string[];
   dietaryRestrictions: string[];
+
+  // ───── Pregnancy-mode fields (optional; set when isPregnancy = true) ─────
+  /** True if this profile tracks a pregnancy that hasn't reached birth. */
+  isPregnancy?: boolean;
+  /** Expected due date (ISO YYYY-MM-DD). Required if isPregnancy=true. */
+  dueDate?: string;
+  /** Last menstrual period (ISO YYYY-MM-DD). Optional alternative to dueDate. */
+  lastMenstrualPeriod?: string;
+  /** ISO timestamp when the pregnancy transitioned to a born baby. */
+  birthedAt?: string;
+}
+
+/** True iff this profile is in pregnancy mode and has enough info to compute gestational age. */
+export function hasPregnancyData(b: BabyProfile | null | undefined): b is BabyProfile & {
+  isPregnancy: true;
+} {
+  if (!b || !b.isPregnancy) return false;
+  return Boolean(b.dueDate) || Boolean(b.lastMenstrualPeriod);
 }
 
 export interface ReferralStats {

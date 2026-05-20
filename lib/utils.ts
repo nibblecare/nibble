@@ -91,3 +91,69 @@ export function formatTime(iso: string): string {
     minute: "2-digit",
   });
 }
+
+// ============================================================
+// Pregnancy / gestational age helpers
+// ============================================================
+//
+// Standard OB convention: 40 weeks (280 days) from LMP to estimated due
+// date. If only the due date is known, derive elapsed gestation as
+// 40 weeks minus days-until-due.
+
+const MS_PER_DAY = 86_400_000;
+const PREGNANCY_TOTAL_DAYS = 280;
+
+/**
+ * Gestational age in completed weeks (0–42).
+ * Prefer LMP if provided; otherwise derive from due date.
+ */
+export function gestationalWeeks(args: {
+  lmp?: string | null;
+  dueDate?: string | null;
+  now?: Date;
+}): number {
+  const now = args.now ?? new Date();
+  let days: number;
+  if (args.lmp) {
+    days = Math.floor((now.getTime() - new Date(args.lmp).getTime()) / MS_PER_DAY);
+  } else if (args.dueDate) {
+    const daysUntilDue = Math.floor(
+      (new Date(args.dueDate).getTime() - now.getTime()) / MS_PER_DAY,
+    );
+    days = PREGNANCY_TOTAL_DAYS - daysUntilDue;
+  } else {
+    return 0;
+  }
+  const weeks = Math.floor(days / 7);
+  return clamp(weeks, 0, 42);
+}
+
+/** Trimester (1, 2, or 3) from gestational inputs. */
+export function trimesterFor(args: {
+  lmp?: string | null;
+  dueDate?: string | null;
+}): 1 | 2 | 3 {
+  const w = gestationalWeeks(args);
+  if (w < 14) return 1;
+  if (w < 28) return 2;
+  return 3;
+}
+
+/** Format gestational age for display: "Week 18 (T2)" / "Full term". */
+export function formatGestationalAge(args: {
+  lmp?: string | null;
+  dueDate?: string | null;
+}): string {
+  const w = gestationalWeeks(args);
+  const t = w < 14 ? 1 : w < 28 ? 2 : 3;
+  if (w <= 0) return "Pregnancy — early";
+  if (w >= 40) return `Week ${w} — full term`;
+  return `Week ${w} (T${t})`;
+}
+
+/** Compute estimated due date from LMP (ISO YYYY-MM-DD in, same format out). */
+export function eddFromLmp(lmp: string): string {
+  const d = new Date(lmp);
+  d.setDate(d.getDate() + PREGNANCY_TOTAL_DAYS);
+  return d.toISOString().slice(0, 10);
+}
