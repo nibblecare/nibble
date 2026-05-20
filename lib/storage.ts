@@ -367,6 +367,77 @@ export function addBabyProfile(profile: Omit<BabyProfile, "id">): BabyProfile {
   return newBaby;
 }
 
+/**
+ * "Baby has arrived" transition: convert an in-progress pregnancy profile
+ * into a born baby. Crucially preserves the same profile.id so every
+ * food / feeding / growth entry logged during pregnancy stays attached.
+ *
+ * Side effects:
+ *   - babies[id]: isPregnancy=false, birthdate set, sex set, birthedAt
+ *     timestamped, dueDate/lastMenstrualPeriod cleared (no longer relevant).
+ *   - If birthWeightKg/birthLengthCm provided, inserts an initial
+ *     growth_entries row dated to the birth.
+ *   - Sets a one-shot localStorage flag so the dashboard can show a
+ *     celebratory splash on next load.
+ *
+ * Returns the updated profile so the caller can re-render immediately.
+ */
+export function transitionPregnancyToBaby(
+  id: string,
+  data: {
+    birthdate: string;
+    sex: BabyProfile["sex"];
+    birthWeightKg?: number;
+    birthLengthCm?: number;
+  },
+): BabyProfile | null {
+  const user = getUser();
+  if (!user) return null;
+  const existing = user.babies.find((b) => b.id === id);
+  if (!existing) return null;
+
+  const updated: BabyProfile = {
+    ...existing,
+    isPregnancy: false,
+    birthdate: data.birthdate,
+    sex: data.sex,
+    birthedAt: new Date().toISOString(),
+    // Clear pregnancy-only fields so they don't dangle on a born baby.
+    dueDate: undefined,
+    lastMenstrualPeriod: undefined,
+  };
+
+  saveUser({
+    ...user,
+    babies: user.babies.map((b) => (b.id === id ? updated : b)),
+    activeBabyId: id, // make the newborn the active profile
+  });
+
+  // Insert an initial growth measurement if weight/length supplied.
+  if (data.birthWeightKg !== undefined || data.birthLengthCm !== undefined) {
+    const measuredAt = `${data.birthdate}T00:00:00.000Z`;
+    const entry: GrowthEntry = {
+      id: uuid(),
+      babyId: id,
+      measuredAt,
+      weightKg: data.birthWeightKg,
+      heightCm: data.birthLengthCm,
+    };
+    addGrowthEntry(entry);
+  }
+
+  // One-shot splash flag for the dashboard.
+  if (isClient()) {
+    try {
+      localStorage.setItem(`nibble:birth-celebrated:${id}`, "0");
+    } catch {
+      /* ignore quota errors */
+    }
+  }
+
+  return updated;
+}
+
 /** Replace a profile in place by id. */
 export function updateBabyProfile(updated: BabyProfile): void {
   const user = getUser();

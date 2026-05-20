@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Camera, Plus, Baby, Trash2, Search, Heart } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { NutrientRing } from "@/components/NutrientRing";
@@ -49,6 +49,19 @@ function DashboardContent() {
   const foods = useTodaysFoods();
   const [searchOpen, setSearchOpen] = useState(false);
   const snapInputRef = useRef<PhotoInputHandle>(null);
+
+  // One-shot splash after a "Baby has arrived" transition. The transition
+  // helper sets nibble:birth-celebrated:<id> to "0"; we flip to "1" once
+  // shown so it never reappears on subsequent dashboard mounts.
+  const [showBirthSplash, setShowBirthSplash] = useState(false);
+  useEffect(() => {
+    if (!baby || typeof window === "undefined") return;
+    const key = `nibble:birth-celebrated:${baby.id}`;
+    if (localStorage.getItem(key) === "0") {
+      setShowBirthSplash(true);
+      localStorage.setItem(key, "1");
+    }
+  }, [baby?.id]);
 
   function handleSnapPhoto(dataUrl: string) {
     if (typeof window === "undefined") return;
@@ -346,6 +359,70 @@ function DashboardContent() {
       </p>
 
       <SearchSheet open={searchOpen} onClose={() => setSearchOpen(false)} />
+
+      {showBirthSplash && baby && (
+        <BirthSplash
+          name={baby.name}
+          onClose={() => setShowBirthSplash(false)}
+        />
+      )}
+    </div>
+  );
+}
+
+function BirthSplash({
+  name,
+  onClose,
+}: {
+  name: string;
+  onClose: () => void;
+}) {
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-6"
+      onClick={onClose}
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="w-full max-w-md animate-slide-up overflow-hidden rounded-3xl bg-white shadow-2xl"
+      >
+        <div className="bg-gradient-to-br from-peach-100 via-cream-50 to-mint-100 p-8 text-center">
+          <div className="mx-auto mb-3 flex h-16 w-16 items-center justify-center rounded-full bg-peach-500 text-white shadow-lg">
+            <Baby size={30} />
+          </div>
+          <h2 className="font-display text-2xl font-semibold text-stone-900">
+            Welcome, {name || "baby"}! 🎉
+          </h2>
+          <p className="mt-2 text-sm text-stone-700">
+            Nibble will now track {name || "baby"}&apos;s nutrition. All your
+            pregnancy logs are preserved under the History tab.
+          </p>
+        </div>
+        <div className="p-6">
+          <ul className="space-y-2 text-sm text-stone-700">
+            <li className="flex items-start gap-2">
+              <span className="mt-0.5 text-peach-500">•</span>
+              The first 6 months are exclusive breastfeeding or formula — we
+              won&apos;t suggest solids before then.
+            </li>
+            <li className="flex items-start gap-2">
+              <span className="mt-0.5 text-peach-500">•</span>
+              Around 6 months, Nibble will start suggesting first foods based
+              on WHO guidance.
+            </li>
+            <li className="flex items-start gap-2">
+              <span className="mt-0.5 text-peach-500">•</span>
+              Add growth measurements from the Growth tab as you go.
+            </li>
+          </ul>
+          <button
+            onClick={onClose}
+            className="mt-6 w-full rounded-full bg-peach-500 py-3.5 font-semibold text-white shadow-md transition hover:bg-peach-600"
+          >
+            Got it
+          </button>
+        </div>
+      </div>
     </div>
   );
 }
