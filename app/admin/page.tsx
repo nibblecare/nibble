@@ -31,29 +31,68 @@ export default async function AdminPage() {
   }
 
   // 2. Fetch data via service role (bypasses RLS).
-  const admin = createServiceRoleSupabase();
+  // We surface any error visibly on the page so a misconfigured
+  // service-role key (or any other failure) is debuggable without
+  // hunting through Vercel logs.
+  const debugInfo: string[] = [];
+  debugInfo.push(`Supabase URL: ${process.env.NEXT_PUBLIC_SUPABASE_URL ?? "MISSING"}`);
+  debugInfo.push(
+    `Service role key set: ${process.env.SUPABASE_SERVICE_ROLE_KEY ? "yes" : "NO"}`,
+  );
+  debugInfo.push(
+    `Service role key first 30 chars: ${process.env.SUPABASE_SERVICE_ROLE_KEY?.slice(0, 30) ?? "MISSING"}`,
+  );
+
+  let admin;
+  try {
+    admin = createServiceRoleSupabase();
+  } catch (e) {
+    debugInfo.push(`createServiceRoleSupabase threw: ${(e as Error).message}`);
+    return (
+      <AdminErrorPage userEmail={user.email!} debugInfo={debugInfo} />
+    );
+  }
 
   // All profiles
-  const { data: profiles } = await admin
+  const profilesRes = await admin
     .from("profiles")
     .select(
       "id, email, display_name, plan_type, pro_until, stripe_customer_id, stripe_subscription_id, created_at, updated_at",
     )
     .order("created_at", { ascending: false });
+  if (profilesRes.error) {
+    debugInfo.push(`profiles query error: ${profilesRes.error.message}`);
+    debugInfo.push(`profiles query code: ${profilesRes.error.code ?? "n/a"}`);
+  } else {
+    debugInfo.push(`profiles rows fetched: ${profilesRes.data?.length ?? 0}`);
+  }
+  const profiles = profilesRes.data;
 
   // All babies — aggregate per user
-  const { data: babies } = await admin
+  const babiesRes = await admin
     .from("babies")
     .select("user_id, is_pregnancy, name, birthdate, due_date");
+  if (babiesRes.error) {
+    debugInfo.push(`babies query error: ${babiesRes.error.message}`);
+  } else {
+    debugInfo.push(`babies rows fetched: ${babiesRes.data?.length ?? 0}`);
+  }
+  const babies = babiesRes.data;
 
   // AI usage today + last 7d totals
   const todayIso = new Date().toISOString().slice(0, 10);
   const sevenDaysAgo = new Date();
   sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
-  const { data: usageRows } = await admin
+  const usageRes = await admin
     .from("ai_chat_usage")
     .select("user_id, date, message_count")
     .gte("date", sevenDaysAgo.toISOString().slice(0, 10));
+  if (usageRes.error) {
+    debugInfo.push(`ai_chat_usage query error: ${usageRes.error.message}`);
+  } else {
+    debugInfo.push(`ai_chat_usage rows fetched: ${usageRes.data?.length ?? 0}`);
+  }
+  const usageRows = usageRes.data;
 
   // Build the joined rows.
   const rows: AdminUserRow[] = (profiles ?? []).map((p) => {
@@ -138,10 +177,42 @@ export default async function AdminPage() {
           />
         </section>
 
+        {/* Debug panel — shows what the server saw when fetching */}
+        <details className="mt-6 rounded-2xl bg-stone-100 p-3 text-xs">
+          <summary className="cursor-pointer font-semibold text-stone-700">
+            Debug info
+          </summary>
+          <pre className="mt-2 overflow-x-auto whitespace-pre-wrap text-[11px] text-stone-600">
+{debugInfo.join("\n")}
+          </pre>
+        </details>
+
         {/* Main table */}
         <section className="mt-8">
           <AdminUserTable rows={rows} />
         </section>
+      </div>
+    </main>
+  );
+}
+
+function AdminErrorPage({
+  userEmail,
+  debugInfo,
+}: {
+  userEmail: string;
+  debugInfo: string[];
+}) {
+  return (
+    <main className="min-h-screen bg-stone-50">
+      <div className="mx-auto max-w-3xl px-6 py-12">
+        <h1 className="font-display text-2xl font-semibold text-red-600">
+          Admin page failed to load
+        </h1>
+        <p className="mt-1 text-sm text-stone-500">Signed in as {userEmail}</p>
+        <pre className="mt-6 overflow-x-auto whitespace-pre-wrap rounded-2xl bg-white p-4 text-xs text-stone-700 ring-1 ring-stone-200">
+{debugInfo.join("\n")}
+        </pre>
       </div>
     </main>
   );
