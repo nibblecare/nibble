@@ -39,9 +39,22 @@ export default async function AdminPage() {
   debugInfo.push(
     `Service role key set: ${process.env.SUPABASE_SERVICE_ROLE_KEY ? "yes" : "NO"}`,
   );
-  debugInfo.push(
-    `Service role key first 30 chars: ${process.env.SUPABASE_SERVICE_ROLE_KEY?.slice(0, 30) ?? "MISSING"}`,
-  );
+  // Decode the JWT payload (it's not validated — just parsed for visibility)
+  // to surface the `role` claim. The anon key has role=anon (and gets blocked
+  // by RLS); the service_role key has role=service_role (and bypasses it).
+  try {
+    const jwt = process.env.SUPABASE_SERVICE_ROLE_KEY ?? "";
+    const payloadB64 = jwt.split(".")[1];
+    if (payloadB64) {
+      const payload = JSON.parse(
+        Buffer.from(payloadB64, "base64").toString("utf-8"),
+      );
+      debugInfo.push(`JWT role claim: ${payload.role ?? "(none)"}`);
+      debugInfo.push(`JWT issuer: ${payload.iss ?? "(none)"}`);
+    }
+  } catch (e) {
+    debugInfo.push(`JWT decode failed: ${(e as Error).message}`);
+  }
 
   let admin;
   try {
