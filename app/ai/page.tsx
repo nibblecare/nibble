@@ -23,7 +23,7 @@ import { Paywall } from "@/components/Paywall";
 import { ProfileSwitcher } from "@/components/ProfileSwitcher";
 import { useUser, useActiveBaby, useFoods, useGrowthEntries } from "@/lib/hooks";
 import { buildAiContext } from "@/lib/ai-context";
-import { ageInMonths, todayISO } from "@/lib/utils";
+import { ageInMonths, todayISO, gestationalWeeks } from "@/lib/utils";
 import {
   addTotals,
   emptyTotals,
@@ -31,7 +31,12 @@ import {
   NUTRIENT_LABELS,
 } from "@/lib/nutrients/guidelines";
 import { allergenLabel } from "@/lib/constants";
-import type { BabyProfile, FoodEntry, NutrientKey, UserProfile } from "@/lib/types";
+import { hasPregnancyData, type BabyProfile, type FoodEntry, type NutrientKey, type UserProfile } from "@/lib/types";
+import {
+  getGuidelinesForPregnancy,
+  PREGNANCY_PROBLEM_NUTRIENTS,
+  trimesterFromWeeks,
+} from "@/lib/nutrients/pregnancy-guidelines";
 import { compressImageDataUrl } from "@/lib/image";
 import { compressVideo } from "@/lib/video-compress";
 import {
@@ -87,6 +92,20 @@ function buildSuggestedPrompts(
   todayFoods: FoodEntry[],
 ): string[] {
   if (!user || !baby) return [];
+
+  // Pregnancy mode: prenatal-focused prompts, no baby age math.
+  if (hasPregnancyData(baby)) {
+    return buildPregnancyPrompts(baby, todayFoods, user.customGoals);
+  }
+
+  return buildBabyPrompts(user, baby, todayFoods);
+}
+
+function buildBabyPrompts(
+  user: UserProfile,
+  baby: BabyProfile,
+  todayFoods: FoodEntry[],
+): string[] {
   const name = baby.name || "my baby";
   const months = ageInMonths(baby.birthdate);
   const goals = getGuidelinesForAge(months, user.customGoals);
@@ -153,6 +172,59 @@ function buildSuggestedPrompts(
   }
 
   // Dedup + cap
+  return [...new Set(prompts)].slice(0, 4);
+}
+
+function buildPregnancyPrompts(
+  baby: BabyProfile,
+  todayFoods: FoodEntry[],
+  customGoals: UserProfile["customGoals"],
+): string[] {
+  const weeks = gestationalWeeks({
+    dueDate: baby.dueDate,
+    lmp: baby.lastMenstrualPeriod,
+  });
+  const trimester = trimesterFromWeeks(weeks);
+  const goals = getGuidelinesForPregnancy(weeks, customGoals);
+  const totals = todayFoods.reduce(
+    (acc, f) => addTotals(acc, f.nutrition),
+    emptyTotals(),
+  );
+
+  // Look for the most-deficient priority nutrient to anchor the top prompt.
+  const lowest = PREGNANCY_PROBLEM_NUTRIENTS.map((k) => ({
+    key: k,
+    pct: goals[k] > 0 ? (totals[k] / goals[k]) * 100 : 100,
+  }))
+    .filter((x) => x.pct < 60)
+    .sort((a, b) => a.pct - b.pct)[0];
+
+  const prompts: string[] = [];
+
+  if (lowest) {
+    prompts.push(
+      `What can I eat to boost my ${NUTRIENT_LABELS[lowest.key].toLowerCase()}?`,
+    );
+  }
+
+  // Trimester-specific concerns
+  if (trimester === 1) {
+    prompts.push("How do I manage morning sickness?");
+    if (!lowest) prompts.push("Am I getting enough folate this week?");
+    prompts.push("Is it safe to eat sushi during pregnancy?");
+    prompts.push(`What's a good first-trimester breakfast?`);
+  } else if (trimester === 2) {
+    prompts.push("How much extra should I be eating in trimester 2?");
+    if (!lowest) prompts.push("Am I getting enough iron?");
+    prompts.push("How do I prevent heartburn after meals?");
+    prompts.push("What helps with leg cramps at night?");
+  } else {
+    prompts.push("How much protein do I need in the third trimester?");
+    if (!lowest) prompts.push("Am I getting enough calcium?");
+    prompts.push("What foods help with constipation safely?");
+    prompts.push("Easy meals to prep for after baby arrives?");
+  }
+
   return [...new Set(prompts)].slice(0, 4);
 }
 
