@@ -55,6 +55,12 @@ export const PRO_ALLOWLIST = new Set<string>([
   "jackylaiyc@gmail.com",
 ]);
 
+/** Emails that can access /admin (the analytics dashboard). */
+export const ADMIN_EMAILS = new Set<string>([
+  "nibble.care@gmail.com",
+  "jackylaiyc@gmail.com",
+]);
+
 export const COMMON_ALLERGENS = [
   "milk",
   "egg",
