@@ -262,11 +262,6 @@ function AddProfileForm() {
             autoFocus
             className="w-full rounded-xl border border-stone-200 bg-cream-50 px-4 py-3 text-stone-900 placeholder:text-stone-400 focus:border-peach-300 focus:outline-none focus:ring-2 focus:ring-peach-200"
           />
-          {isPregnancy && (
-            <p className="mt-1 text-xs text-stone-500">
-              No name yet? Use something like &quot;Baby #2&quot; — you can rename anytime.
-            </p>
-          )}
         </label>
 
         {isPregnancy ? (

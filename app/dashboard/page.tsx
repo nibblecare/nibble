@@ -19,10 +19,17 @@ import {
   NUTRIENT_UNITS,
 } from "@/lib/nutrients/guidelines";
 import {
+  getGuidelinesForPregnancy,
+  PREGNANCY_PROBLEM_NUTRIENTS,
+  PREGNANCY_NOTES,
+  trimesterFromWeeks,
+} from "@/lib/nutrients/pregnancy-guidelines";
+import {
   ageInMonths,
   formatBabyAge,
   formatTime,
   formatGestationalAge,
+  gestationalWeeks,
 } from "@/lib/utils";
 import { hasPregnancyData } from "@/lib/types";
 import { deleteFood } from "@/lib/storage";
@@ -52,12 +59,19 @@ function DashboardContent() {
 
   if (!user || !baby) return null;
   const pregnancy = hasPregnancyData(baby);
-  // For pregnancy profiles we don't yet have WHO-aligned nutrient targets
-  // wired in (separate follow-up). Fall back to 6-12m baby targets so the
-  // dashboard renders sane numbers — the pregnancy banner above tells the
-  // user they're in pregnancy mode so the targets aren't misleading.
-  const months = pregnancy ? 6 : ageInMonths(baby.birthdate);
-  const goals = getGuidelinesForAge(months, user.customGoals);
+  // Pregnancy profiles use WHO/IOM trimester-specific targets; baby
+  // profiles use the existing age-band WHO targets.
+  const months = pregnancy ? 0 : ageInMonths(baby.birthdate);
+  const weeks = pregnancy
+    ? gestationalWeeks({
+        dueDate: baby.dueDate,
+        lmp: baby.lastMenstrualPeriod,
+      })
+    : 0;
+  const trimester = pregnancy ? trimesterFromWeeks(weeks) : 1;
+  const goals = pregnancy
+    ? getGuidelinesForPregnancy(weeks, user.customGoals)
+    : getGuidelinesForAge(months, user.customGoals);
   const totals = foods.reduce(
     (acc, f) => addTotals(acc, f.nutrition),
     emptyTotals(),
@@ -103,11 +117,10 @@ function DashboardContent() {
         <div className="rounded-2xl bg-gradient-to-r from-lilac-100 via-cream-50 to-mint-100 p-4 text-sm text-stone-700 ring-1 ring-lilac-200">
           <p className="flex items-center gap-1.5 font-semibold text-lilac-500">
             <Heart size={14} />
-            Pregnancy mode
+            Trimester {trimester} · {goals.calories} kcal/day target
           </p>
           <p className="mt-1 text-xs text-stone-600">
-            Daily targets shown below use general guidelines — pregnancy-specific
-            WHO/IOM targets are coming soon. For now, log meals to track variety.
+            {PREGNANCY_NOTES[trimester]}
           </p>
         </div>
       )}
@@ -195,22 +208,37 @@ function DashboardContent() {
         </div>
       </section>
 
-      {/* WHO priority nutrients */}
+      {/* WHO priority nutrients (different list during pregnancy) */}
       <section className="rounded-3xl bg-white p-6 shadow-sm ring-1 ring-stone-100">
         <div className="mb-4 flex items-center justify-between">
           <h2 className="font-display text-lg font-semibold text-stone-900">
-            WHO priority nutrients
+            {pregnancy ? "Pregnancy priority nutrients" : "WHO priority nutrients"}
           </h2>
-          <span className="inline-flex items-center gap-1 rounded-full bg-mint-100 px-2.5 py-0.5 text-[10px] font-semibold text-mint-500">
-            <span className="h-1.5 w-1.5 rounded-full bg-mint-400" />
-            WHO-aligned
+          <span
+            className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${
+              pregnancy
+                ? "bg-lilac-100 text-lilac-500"
+                : "bg-mint-100 text-mint-500"
+            }`}
+          >
+            <span
+              className={`h-1.5 w-1.5 rounded-full ${
+                pregnancy ? "bg-lilac-400" : "bg-mint-400"
+              }`}
+            />
+            {pregnancy ? "WHO/IOM-aligned" : "WHO-aligned"}
           </span>
         </div>
         <p className="-mt-2 mb-4 text-xs text-stone-500">
-          Hardest to get from breast milk alone — worth tracking daily.
+          {pregnancy
+            ? "Most-monitored during pregnancy — deficiencies have measurable fetal-development consequences."
+            : "Hardest to get from breast milk alone — worth tracking daily."}
         </p>
         <div className="grid gap-4 sm:grid-cols-2">
-          {(["iron", "zinc", "calcium", "vitaminA", "vitaminB6", "riboflavin", "folate"] as const).map((key) => (
+          {((pregnancy
+            ? PREGNANCY_PROBLEM_NUTRIENTS
+            : (["iron", "zinc", "calcium", "vitaminA", "vitaminB6", "riboflavin", "folate"] as const)
+          ) as readonly (keyof typeof NUTRIENT_LABELS)[]).map((key) => (
             <NutrientBar
               key={key}
               label={NUTRIENT_LABELS[key]}
@@ -228,7 +256,10 @@ function DashboardContent() {
           Other vitamins, fiber & water
         </h2>
         <div className="grid gap-4 sm:grid-cols-2">
-          {(["vitaminC", "vitaminD", "vitaminB12", "fiber", "water"] as const).map((key) => (
+          {(pregnancy
+            ? (["riboflavin", "vitaminA", "vitaminC", "fiber", "water"] as const)
+            : (["vitaminC", "vitaminD", "vitaminB12", "fiber", "water"] as const)
+          ).map((key) => (
             <NutrientBar
               key={key}
               label={NUTRIENT_LABELS[key]}
