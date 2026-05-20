@@ -20,7 +20,10 @@
  */
 
 import { NextResponse } from "next/server";
-import { createServerSupabase } from "@/lib/supabase/server";
+import {
+  createServerSupabase,
+  createServiceRoleSupabase,
+} from "@/lib/supabase/server";
 import { PROFILE_LIMITS, type PlanType } from "@/lib/types";
 
 export const runtime = "nodejs";
@@ -69,9 +72,9 @@ export async function POST(req: Request) {
     );
   }
 
-  // 2. Identify the caller.
+  // 2. Identify the caller via the user-auth client (RLS applies).
   let userId: string;
-  let tier: PlanType = "free";
+  let userEmail: string | null;
   try {
     const supabase = await createServerSupabase();
     const {
@@ -84,30 +87,59 @@ export async function POST(req: Request) {
       );
     }
     userId = user.id;
-    const { data: profile } = await supabase
-      .from("profiles")
-      .select("plan_type")
-      .eq("id", user.id)
-      .single();
-    tier = (profile?.plan_type as PlanType | undefined) ?? "free";
-  } catch {
+    userEmail = user.email ?? null;
+  } catch (e) {
+    console.error("[add-profile] auth check failed", e);
     return NextResponse.json(
       { ok: false, error: "unauthorized" },
       { status: 401 },
     );
   }
 
-  // 3. Authoritative tier-cap check.
-  const supabase = await createServerSupabase();
-  const { count, error: countError } = await supabase
+  // From here on, use the service-role client to bypass RLS. We've already
+  // authenticated the user above; we enforce user_id on every write
+  // ourselves. This avoids subtle RLS issues (e.g. missing profile row,
+  // session race conditions) that previously caused 500s.
+  const admin = createServiceRoleSupabase();
+
+  // 3. Make sure a profiles row exists for this user. The on-signup trigger
+  //    should have created one, but if it didn't (or the user is from
+  //    before the trigger), we upsert defensively. The babies table FKs
+  //    onto profiles, so the insert below requires this row.
+  const { error: profileError } = await admin.from("profiles").upsert(
+    { id: userId, email: userEmail ?? "" },
+    { onConflict: "id", ignoreDuplicates: true },
+  );
+  if (profileError) {
+    console.error("[add-profile] profile upsert failed", profileError);
+    return NextResponse.json(
+      {
+        ok: false,
+        error: "profile_upsert_failed",
+        detail: profileError.message,
+      },
+      { status: 500 },
+    );
+  }
+
+  // 4. Read the user's tier (defaults to "free" if missing).
+  let tier: PlanType = "free";
+  const { data: profile } = await admin
+    .from("profiles")
+    .select("plan_type")
+    .eq("id", userId)
+    .maybeSingle();
+  if (profile?.plan_type) tier = profile.plan_type as PlanType;
+
+  // 5. Authoritative tier-cap check.
+  const { count, error: countError } = await admin
     .from("babies")
     .select("id", { count: "exact", head: true })
     .eq("user_id", userId);
-
   if (countError) {
     console.error("[add-profile] count failed", countError);
     return NextResponse.json(
-      { ok: false, error: "internal_error" },
+      { ok: false, error: "count_failed", detail: countError.message },
       { status: 500 },
     );
   }
@@ -126,8 +158,8 @@ export async function POST(req: Request) {
     );
   }
 
-  // 4. Insert.
-  const { data: inserted, error: insertError } = await supabase
+  // 6. Insert the baby row.
+  const { data: inserted, error: insertError } = await admin
     .from("babies")
     .insert({
       user_id: userId,
@@ -139,11 +171,10 @@ export async function POST(req: Request) {
     })
     .select()
     .single();
-
   if (insertError) {
     console.error("[add-profile] insert failed", insertError);
     return NextResponse.json(
-      { ok: false, error: "internal_error" },
+      { ok: false, error: "insert_failed", detail: insertError.message },
       { status: 500 },
     );
   }
