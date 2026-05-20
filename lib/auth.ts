@@ -39,6 +39,12 @@ export async function signInWithGoogle(next?: string) {
     provider: "google",
     options: {
       redirectTo: callbackUrl(next),
+      // Force Google to show the account chooser every time, even when the
+      // browser has a single Google account signed in. Without this, Google
+      // silently auto-selects that account and the user can't switch.
+      queryParams: {
+        prompt: "select_account",
+      },
     },
   });
   if (error) throw error;
