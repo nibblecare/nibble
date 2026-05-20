@@ -8,6 +8,9 @@ import { AppShell } from "@/components/AppShell";
 import { PhotoInput, type PhotoInputHandle } from "@/components/PhotoPicker";
 import { PortionEditor } from "@/components/PortionEditor";
 import { NutritionBreakdown } from "@/components/NutritionBreakdown";
+import { PregnancyFoodWarning } from "@/components/PregnancyFoodWarning";
+import { getPregnancyWarnings } from "@/lib/nutrients/pregnancy-safety";
+import { hasPregnancyData } from "@/lib/types";
 import { useUser, useActiveBaby, useUsage } from "@/lib/hooks";
 import { incrementUsage, addFood } from "@/lib/storage";
 import { FREE_SCAN_LIMIT } from "@/lib/constants";
@@ -457,6 +460,16 @@ function SnapContent() {
               onChange={setPortionGrams}
             />
           </div>
+
+          {/* Pregnancy food-safety warnings (warn-only; never blocks save) */}
+          {hasPregnancyData(activeBaby) && (() => {
+            const warnings = getPregnancyWarnings(result.foodName);
+            return warnings.length > 0 ? (
+              <div className="mt-3">
+                <PregnancyFoodWarning warnings={warnings} />
+              </div>
+            ) : null;
+          })()}
 
           {/* Full nutrition breakdown */}
           <div className="mt-3">

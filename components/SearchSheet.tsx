@@ -28,6 +28,9 @@ import {
   searchAiCache,
 } from "@/lib/ai-food-cache";
 import { NutritionBreakdown } from "@/components/NutritionBreakdown";
+import { PregnancyFoodWarning } from "@/components/PregnancyFoodWarning";
+import { getPregnancyWarnings } from "@/lib/nutrients/pregnancy-safety";
+import { hasPregnancyData } from "@/lib/types";
 import type { FoodSearchResult, NutrientTotals } from "@/lib/types";
 
 /**
@@ -462,6 +465,16 @@ function AddFoodModal({
             </button>
           </div>
         </label>
+
+        {/* Pregnancy food-safety warnings (warn-only; never blocks save) */}
+        {hasPregnancyData(activeBaby) && (() => {
+          const warnings = getPregnancyWarnings(food.name);
+          return warnings.length > 0 ? (
+            <div className="mt-4">
+              <PregnancyFoodWarning warnings={warnings} />
+            </div>
+          ) : null;
+        })()}
 
         {/* Full breakdown */}
         <div className="mt-5">
