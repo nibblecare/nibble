@@ -16,6 +16,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { onUserSignedUp } from "@/lib/email";
+import { captureServerEvent } from "@/lib/posthog-server";
 
 /**
  * Build the base URL the browser is actually using.
@@ -120,6 +121,10 @@ export async function GET(request: NextRequest) {
             displayName: profile?.display_name ?? null,
             tier: "free",
           }).catch((e) => console.error("[auth-callback] loops sync", e));
+          captureServerEvent(user.email, "user_signed_up", {
+            source: "supabase_oauth",
+            display_name: profile?.display_name,
+          }).catch((e) => console.error("[auth-callback] posthog", e));
         }
       }
     }

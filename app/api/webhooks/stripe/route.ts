@@ -22,6 +22,7 @@ import {
 } from "@/lib/stripe";
 import { createServiceRoleSupabase } from "@/lib/supabase/server";
 import { onTierChanged } from "@/lib/email";
+import { captureServerEvent } from "@/lib/posthog-server";
 
 // Stripe requires the raw body for signature verification — disable parsing.
 export const runtime = "nodejs";
@@ -87,6 +88,13 @@ export async function POST(req: Request) {
             await onTierChanged(session.customer_details.email, tier).catch(
               (e) => console.error("[stripe-webhook] loops sync failed", e),
             );
+            await captureServerEvent(
+              session.customer_details.email,
+              "subscribed",
+              { tier, source: "stripe_checkout" },
+            ).catch((e) =>
+              console.error("[stripe-webhook] posthog capture failed", e),
+            );
           }
         }
         break;
@@ -124,7 +132,13 @@ export async function POST(req: Request) {
             .select("email")
             .eq("stripe_customer_id", customerId)
             .single();
-          if (profile?.email) await onTierChanged(profile.email, tier);
+          if (profile?.email) {
+            await onTierChanged(profile.email, tier);
+            await captureServerEvent(profile.email, "subscription_updated", {
+              tier,
+              status: sub.status,
+            });
+          }
         } catch (e) {
           console.error("[stripe-webhook] loops sync failed", e);
         }
@@ -152,7 +166,12 @@ export async function POST(req: Request) {
             .select("email")
             .eq("stripe_customer_id", customerId)
             .single();
-          if (profile?.email) await onTierChanged(profile.email, "free");
+          if (profile?.email) {
+            await onTierChanged(profile.email, "free");
+            await captureServerEvent(profile.email, "subscription_cancelled", {
+              tier: "free",
+            });
+          }
         } catch (e) {
           console.error("[stripe-webhook] loops sync failed", e);
         }

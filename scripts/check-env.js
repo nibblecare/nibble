@@ -39,6 +39,9 @@ const OPTIONAL = {
   // launch. When you're ready, set up campaigns in the Loops dashboard and
   // events will fire automatically. See lib/email.ts.
   LOOPS_API_KEY: 'Loops Email API (optional until campaigns are set up)',
+  // PostHog analytics (project API key + host)
+  NEXT_PUBLIC_POSTHOG_KEY: 'PostHog Project API Key (phc_…)',
+  NEXT_PUBLIC_POSTHOG_HOST: 'PostHog Host (us.i.posthog.com or eu.i.posthog.com)',
 };
 
 function checkEnv() {

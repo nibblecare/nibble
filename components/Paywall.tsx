@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { X, Check, Sparkles, Zap, Crown } from "lucide-react";
 import {
   PRICING,
@@ -9,6 +9,7 @@ import {
 } from "@/lib/constants";
 import { useUser } from "@/lib/hooks";
 import type { PlanType } from "@/lib/types";
+import { track } from "@/lib/analytics";
 
 type Interval = "monthly" | "annual";
 type PaidTier = "plus" | "pro";
@@ -29,6 +30,14 @@ export function Paywall({
   const [loadingTier, setLoadingTier] = useState<PaidTier | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  // Fire paywall_opened once per open. Critical funnel step — this is
+  // where the user first sees pricing, before they decide to checkout.
+  useEffect(() => {
+    if (open) {
+      track("paywall_opened", { initialTier, reason });
+    }
+  }, [open, initialTier, reason]);
+
   if (!open) return null;
 
   const currentTier = (user?.planType ?? "free") as PlanType;
@@ -36,6 +45,7 @@ export function Paywall({
   async function startCheckout(tier: PaidTier) {
     setError(null);
     setLoadingTier(tier);
+    track("checkout_started", { tier, interval, reason });
     try {
       const res = await fetch("/api/stripe/checkout", {
         method: "POST",

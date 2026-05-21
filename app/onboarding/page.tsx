@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Heart } from "lucide-react";
 import { getUser, saveUser, addBabyProfile } from "@/lib/storage";
+import { track } from "@/lib/analytics";
 import { AllergyEditor } from "@/components/settings/AllergyEditor";
 import { ageInMonths, detectTimezone } from "@/lib/utils";
 import {
@@ -118,6 +119,7 @@ export default function OnboardingPage() {
       }
     }
 
+    track("onboarding_completed", { allergy_count: allergies.length });
     router.push("/dashboard");
   }
 

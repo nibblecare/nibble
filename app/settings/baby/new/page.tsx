@@ -13,6 +13,7 @@ import { canAddProfile, PROFILE_LIMITS, type PlanType } from "@/lib/types";
 import { formatBabyAge, formatGestationalAge } from "@/lib/utils";
 import { supabase } from "@/lib/supabase/client";
 import { getCurrentUser } from "@/lib/auth";
+import { track } from "@/lib/analytics";
 
 type Mode = "baby" | "pregnancy";
 
@@ -154,6 +155,13 @@ function AddProfileForm() {
               : { lastMenstrualPeriod: lmp }),
           }
         : {}),
+    });
+
+    track("profile_added", {
+      mode: isPregnancy ? "pregnancy" : "baby",
+      tier,
+      profile_count_after: profileCount + 1,
+      ...(isPregnancy ? { pregnancy_input: pregInput } : {}),
     });
 
     setSaving(false);
