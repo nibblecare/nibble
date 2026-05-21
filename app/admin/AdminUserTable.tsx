@@ -346,6 +346,98 @@ function UserDetail({ row }: { row: AdminUserRow }) {
           )}
         </DetailBlock>
       )}
+
+      <DetailBlock label="Admin actions">
+        <PlanChanger row={row} />
+      </DetailBlock>
+    </div>
+  );
+}
+
+/**
+ * Inline plan-change controls. Sets profiles.plan_type to free/plus/pro
+ * via /api/admin/set-plan. Pro/Plus comps are written with pro_until set
+ * to 2099 (lifetime). Doesn't touch Stripe — if the user has a real
+ * subscription, that takes precedence and the next webhook will overwrite.
+ */
+function PlanChanger({ row }: { row: AdminUserRow }) {
+  const [pending, setPending] = useState<"free" | "plus" | "pro" | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [done, setDone] = useState(false);
+
+  async function setPlan(planType: "free" | "plus" | "pro") {
+    if (planType === row.planType) return; // no-op
+    if (
+      !confirm(
+        `Change ${row.email} from ${row.planType.toUpperCase()} → ${planType.toUpperCase()}?\n\n` +
+          (planType !== "free"
+            ? "This comps them lifetime access. Won't sync to Stripe."
+            : "This downgrades them. Stripe subscription (if any) is not cancelled."),
+      )
+    ) {
+      return;
+    }
+    setError(null);
+    setPending(planType);
+    try {
+      const res = await fetch("/api/admin/set-plan", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId: row.id, planType }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.ok) {
+        setError(data.detail || data.error || `HTTP ${res.status}`);
+        setPending(null);
+        return;
+      }
+      setDone(true);
+      // Reload so the table shows the new plan
+      setTimeout(() => window.location.reload(), 600);
+    } catch (e) {
+      setError((e as Error).message);
+      setPending(null);
+    }
+  }
+
+  return (
+    <div>
+      <p className="mb-2 text-stone-700">
+        Set plan to:
+      </p>
+      <div className="flex gap-1.5">
+        {(["free", "plus", "pro"] as const).map((p) => {
+          const active = row.planType === p;
+          const loading = pending === p;
+          const buttonStyle = active
+            ? "bg-stone-200 text-stone-700 cursor-default"
+            : p === "pro"
+              ? "bg-stone-900 text-white hover:bg-stone-800"
+              : p === "plus"
+                ? "bg-peach-500 text-white hover:bg-peach-600"
+                : "bg-stone-100 text-stone-700 hover:bg-stone-200";
+          return (
+            <button
+              key={p}
+              type="button"
+              onClick={() => setPlan(p)}
+              disabled={active || pending !== null || done}
+              className={`flex-1 rounded-lg px-2 py-1.5 text-xs font-bold uppercase tracking-wider transition disabled:opacity-50 ${buttonStyle}`}
+            >
+              {loading ? "..." : p}
+              {active && " ✓"}
+            </button>
+          );
+        })}
+      </div>
+      {done && (
+        <p className="mt-2 text-[11px] text-mint-600">
+          ✓ Updated. Refreshing…
+        </p>
+      )}
+      {error && (
+        <p className="mt-2 text-[11px] text-red-600">{error}</p>
+      )}
     </div>
   );
 }
@@ -382,16 +474,10 @@ function PlanBadge({ plan }: { plan: "free" | "plus" | "pro" }) {
 }
 
 function formatDate(iso: string): string {
-  const d = new Date(iso);
-  const now = new Date();
-  const diffDays = Math.floor((now.getTime() - d.getTime()) / (1000 * 60 * 60 * 24));
-  if (diffDays === 0) return "Today";
-  if (diffDays === 1) return "Yesterday";
-  if (diffDays < 7) return `${diffDays}d ago`;
-  return d.toLocaleDateString("en-US", {
+  return new Date(iso).toLocaleDateString("en-US", {
+    year: "numeric",
     month: "short",
     day: "numeric",
-    year: d.getFullYear() === now.getFullYear() ? undefined : "numeric",
   });
 }
 
