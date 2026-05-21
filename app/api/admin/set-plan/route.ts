@@ -37,6 +37,12 @@ const LIFETIME_PRO_UNTIL = "2099-12-31T23:59:59.000Z";
 interface SetPlanBody {
   userId?: unknown;
   planType?: unknown;
+  /**
+   * Optional ISO date or full timestamp. Only honored when planType is
+   * "plus" or "pro". When omitted, defaults to LIFETIME_PRO_UNTIL.
+   * For free plan, this field is ignored (pro_until is always cleared).
+   */
+  proUntil?: unknown;
 }
 
 export async function POST(req: Request) {
@@ -87,13 +93,40 @@ export async function POST(req: Request) {
     );
   }
 
+  // Resolve the pro_until value. Free → always null. Plus/Pro → user-supplied
+  // date if valid, otherwise lifetime.
+  let proUntil: string | null;
+  if (planType === "free") {
+    proUntil = null;
+  } else if (typeof body.proUntil === "string" && body.proUntil.trim()) {
+    // Accept date-only ("2026-12-31") or full ISO timestamp. Validate by
+    // round-tripping through Date.
+    const candidate = body.proUntil.trim();
+    const parsed = new Date(candidate);
+    if (Number.isNaN(parsed.getTime())) {
+      return NextResponse.json(
+        { ok: false, error: "invalid_input", detail: "proUntil must be a valid date" },
+        { status: 400 },
+      );
+    }
+    // Normalize: if user passed a date-only string, treat as end-of-day UTC
+    // so "until 2026-08-21" means through that whole day.
+    if (/^\d{4}-\d{2}-\d{2}$/.test(candidate)) {
+      proUntil = `${candidate}T23:59:59.000Z`;
+    } else {
+      proUntil = parsed.toISOString();
+    }
+  } else {
+    proUntil = LIFETIME_PRO_UNTIL;
+  }
+
   // 3. Update the row.
   const admin = createServiceRoleSupabase();
   const { data: updated, error: updateError } = await admin
     .from("profiles")
     .update({
       plan_type: planType,
-      pro_until: planType === "free" ? null : LIFETIME_PRO_UNTIL,
+      pro_until: proUntil,
       updated_at: new Date().toISOString(),
     })
     .eq("id", userId)

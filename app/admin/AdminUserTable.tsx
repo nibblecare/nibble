@@ -682,23 +682,52 @@ function DeleteToggle({ row }: { row: AdminUserRow }) {
 }
 
 /**
- * Inline plan-change controls. Sets profiles.plan_type to free/plus/pro
- * via /api/admin/set-plan. Pro/Plus comps are written with pro_until set
- * to 2099 (lifetime). Doesn't touch Stripe — if the user has a real
- * subscription, that takes precedence and the next webhook will overwrite.
+ * Inline plan-change controls. Lets the admin set both the plan AND its
+ * expiry date ("Active until"):
+ *
+ *   - Free plan: pro_until is cleared automatically; date input is ignored.
+ *   - Plus/Pro plans: the chosen "Active until" date is sent to the server.
+ *     Empty input → lifetime (2099).
+ *
+ * Doesn't touch Stripe — if the user has a real subscription, the next
+ * webhook event will overwrite this. Use for comps and testers.
  */
 function PlanChanger({ row }: { row: AdminUserRow }) {
   const [pending, setPending] = useState<"free" | "plus" | "pro" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
 
+  // Date the admin picks. Empty string means "lifetime" (server fills in
+  // 2099). Default to whatever's on the row; if that's already lifetime
+  // (2099-ish), leave the input blank to signal "no specific end".
+  const initialDate = (() => {
+    if (!row.proUntil) return "";
+    const d = new Date(row.proUntil);
+    if (d.getFullYear() >= 2090) return ""; // lifetime sentinel
+    return d.toISOString().slice(0, 10);
+  })();
+  const [activeUntil, setActiveUntil] = useState(initialDate);
+
+  function shortcut(months: number | "lifetime") {
+    if (months === "lifetime") {
+      setActiveUntil("");
+      return;
+    }
+    const d = new Date();
+    d.setMonth(d.getMonth() + months);
+    setActiveUntil(d.toISOString().slice(0, 10));
+  }
+
   async function setPlan(planType: "free" | "plus" | "pro") {
-    if (planType === row.planType) return; // no-op
+    if (planType === row.planType && (planType === "free" || initialDate === activeUntil)) {
+      return; // no-op
+    }
+    const dateLabel = activeUntil || "lifetime";
     if (
       !confirm(
         `Change ${row.email} from ${row.planType.toUpperCase()} → ${planType.toUpperCase()}?\n\n` +
           (planType !== "free"
-            ? "This comps them lifetime access. Won't sync to Stripe."
+            ? `Active until: ${dateLabel}\nWon't sync to Stripe.`
             : "This downgrades them. Stripe subscription (if any) is not cancelled."),
       )
     ) {
@@ -710,7 +739,13 @@ function PlanChanger({ row }: { row: AdminUserRow }) {
       const res = await fetch("/api/admin/set-plan", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ userId: row.id, planType }),
+        body: JSON.stringify({
+          userId: row.id,
+          planType,
+          // Only send proUntil for Plus/Pro. Empty string → server defaults
+          // to lifetime; explicit date → server uses that.
+          ...(planType !== "free" ? { proUntil: activeUntil } : {}),
+        }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.ok) {
@@ -719,7 +754,6 @@ function PlanChanger({ row }: { row: AdminUserRow }) {
         return;
       }
       setDone(true);
-      // Reload so the table shows the new plan
       setTimeout(() => window.location.reload(), 600);
     } catch (e) {
       setError((e as Error).message);
@@ -729,12 +763,10 @@ function PlanChanger({ row }: { row: AdminUserRow }) {
 
   return (
     <div>
-      <p className="mb-2 text-stone-700">
-        Set plan to:
-      </p>
+      <p className="mb-2 text-stone-700">Set plan to:</p>
       <div className="flex gap-1.5">
         {(["free", "plus", "pro"] as const).map((p) => {
-          const active = row.planType === p;
+          const active = row.planType === p && (p === "free" || initialDate === activeUntil);
           const loading = pending === p;
           const buttonStyle = active
             ? "bg-stone-200 text-stone-700 cursor-default"
@@ -757,14 +789,69 @@ function PlanChanger({ row }: { row: AdminUserRow }) {
           );
         })}
       </div>
-      {done && (
-        <p className="mt-2 text-[11px] text-mint-600">
-          ✓ Updated. Refreshing…
+
+      {/* Active-until picker (only meaningful for Plus/Pro) */}
+      <div className="mt-3">
+        <label className="mb-1 block text-[10px] font-semibold uppercase tracking-wider text-stone-500">
+          Active until
+        </label>
+        <div className="flex items-center gap-1.5">
+          <input
+            type="date"
+            value={activeUntil}
+            onChange={(e) => setActiveUntil(e.target.value)}
+            min={new Date().toISOString().slice(0, 10)}
+            placeholder="Lifetime"
+            className="flex-1 rounded-lg border border-stone-200 bg-white px-2 py-1 text-xs text-stone-900 focus:border-peach-300 focus:outline-none focus:ring-2 focus:ring-peach-200"
+          />
+          {activeUntil && (
+            <button
+              type="button"
+              onClick={() => setActiveUntil("")}
+              className="rounded-full px-2 py-0.5 text-[10px] font-medium text-stone-500 hover:text-stone-700"
+              title="Clear → lifetime"
+            >
+              clear
+            </button>
+          )}
+        </div>
+        <div className="mt-1 flex flex-wrap gap-1">
+          <button
+            type="button"
+            onClick={() => shortcut(1)}
+            className="rounded-full bg-stone-100 px-2 py-0.5 text-[10px] font-medium text-stone-700 hover:bg-stone-200"
+          >
+            +1 mo
+          </button>
+          <button
+            type="button"
+            onClick={() => shortcut(3)}
+            className="rounded-full bg-stone-100 px-2 py-0.5 text-[10px] font-medium text-stone-700 hover:bg-stone-200"
+          >
+            +3 mo
+          </button>
+          <button
+            type="button"
+            onClick={() => shortcut(12)}
+            className="rounded-full bg-stone-100 px-2 py-0.5 text-[10px] font-medium text-stone-700 hover:bg-stone-200"
+          >
+            +1 yr
+          </button>
+          <button
+            type="button"
+            onClick={() => shortcut("lifetime")}
+            className="rounded-full bg-mint-100 px-2 py-0.5 text-[10px] font-medium text-mint-700 hover:bg-mint-200"
+          >
+            Lifetime
+          </button>
+        </div>
+        <p className="mt-1 text-[10px] text-stone-400">
+          Empty = lifetime. Ignored when setting to Free.
         </p>
-      )}
-      {error && (
-        <p className="mt-2 text-[11px] text-red-600">{error}</p>
-      )}
+      </div>
+
+      {done && <p className="mt-2 text-[11px] text-mint-600">✓ Updated. Refreshing…</p>}
+      {error && <p className="mt-2 text-[11px] text-red-600">{error}</p>}
     </div>
   );
 }
