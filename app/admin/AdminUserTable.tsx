@@ -10,6 +10,10 @@ import {
   Sparkles,
   ExternalLink,
   Mail,
+  Download,
+  Trash2,
+  Undo2,
+  StickyNote,
 } from "lucide-react";
 
 export interface AdminUserRow {
@@ -20,6 +24,8 @@ export interface AdminUserRow {
   proUntil: string | null;
   stripeCustomerId: string | null;
   stripeSubscriptionId: string | null;
+  adminNotes: string;
+  deletedAt: string | null;
   lastSignInAt: string | null;
   createdAt: string;
   updatedAt: string;
@@ -40,10 +46,12 @@ type SortKey =
   | "aiLast7Days";
 
 type PlanFilter = "all" | "free" | "plus" | "pro";
+type StatusFilter = "active" | "deleted";
 
 export function AdminUserTable({ rows }: { rows: AdminUserRow[] }) {
   const [query, setQuery] = useState("");
   const [planFilter, setPlanFilter] = useState<PlanFilter>("all");
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("active");
   const [sortKey, setSortKey] = useState<SortKey>("createdAt");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
   const [expanded, setExpanded] = useState<string | null>(null);
@@ -63,6 +71,10 @@ export function AdminUserTable({ rows }: { rows: AdminUserRow[] }) {
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     let out = rows;
+    // Status filter (active vs deleted) — always applied
+    out = out.filter((r) =>
+      statusFilter === "deleted" ? r.deletedAt !== null : r.deletedAt === null,
+    );
     if (planFilter !== "all") {
       out = out.filter((r) => r.planType === planFilter);
     }
@@ -86,7 +98,68 @@ export function AdminUserTable({ rows }: { rows: AdminUserRow[] }) {
       return sortDir === "asc" ? cmp : -cmp;
     });
     return out;
-  }, [rows, query, planFilter, sortKey, sortDir]);
+  }, [rows, query, planFilter, statusFilter, sortKey, sortDir]);
+
+  const deletedCount = rows.filter((r) => r.deletedAt !== null).length;
+
+  function downloadCsv() {
+    const headers = [
+      "joined",
+      "email",
+      "display_name",
+      "plan",
+      "pro_until",
+      "stripe_customer_id",
+      "stripe_subscription_id",
+      "last_sign_in",
+      "profiles_total",
+      "pregnancies",
+      "baby_names",
+      "ai_today",
+      "ai_7d",
+      "deleted_at",
+      "admin_notes",
+    ];
+    const escape = (v: string) => {
+      const s = String(v ?? "");
+      if (s.includes(",") || s.includes('"') || s.includes("\n")) {
+        return `"${s.replace(/"/g, '""')}"`;
+      }
+      return s;
+    };
+    const lines = [
+      headers.join(","),
+      ...filtered.map((r) =>
+        [
+          r.createdAt,
+          r.email,
+          r.displayName,
+          r.planType,
+          r.proUntil ?? "",
+          r.stripeCustomerId ?? "",
+          r.stripeSubscriptionId ?? "",
+          r.lastSignInAt ?? "",
+          String(r.profileCount),
+          String(r.pregnancyCount),
+          r.babyNames.join("; "),
+          String(r.aiToday),
+          String(r.aiLast7Days),
+          r.deletedAt ?? "",
+          r.adminNotes,
+        ]
+          .map(escape)
+          .join(","),
+      ),
+    ];
+    const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    const date = new Date().toISOString().slice(0, 10);
+    a.href = url;
+    a.download = `nibble-users-${date}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
 
   function toggleSort(k: SortKey) {
     if (sortKey === k) {
@@ -99,7 +172,7 @@ export function AdminUserTable({ rows }: { rows: AdminUserRow[] }) {
 
   return (
     <div className="overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-stone-200">
-      {/* Filter chips */}
+      {/* Filter chips + actions */}
       <div className="flex flex-wrap items-center gap-1.5 border-b border-stone-100 px-4 py-2.5">
         {(["all", "free", "plus", "pro"] as const).map((p) => (
           <button
@@ -118,10 +191,44 @@ export function AdminUserTable({ rows }: { rows: AdminUserRow[] }) {
                 : "bg-stone-50 text-stone-500 hover:bg-stone-100"
             }`}
           >
-            {p}{" "}
-            <span className="ml-0.5 opacity-70">{planCounts[p]}</span>
+            {p} <span className="ml-0.5 opacity-70">{planCounts[p]}</span>
           </button>
         ))}
+
+        {/* Separator */}
+        <span className="mx-1 hidden h-4 w-px bg-stone-200 sm:inline-block" />
+
+        {/* Status: Active / Deleted */}
+        <button
+          type="button"
+          onClick={() =>
+            setStatusFilter(statusFilter === "active" ? "deleted" : "active")
+          }
+          className={`rounded-full px-3 py-1 text-xs font-semibold uppercase tracking-wider transition ${
+            statusFilter === "deleted"
+              ? "bg-red-100 text-red-700"
+              : "bg-stone-50 text-stone-500 hover:bg-stone-100"
+          }`}
+          title={statusFilter === "active" ? "Show deleted users" : "Show active users"}
+        >
+          {statusFilter === "deleted" ? "Deleted" : "Active"}
+          {deletedCount > 0 && statusFilter === "active" && (
+            <span className="ml-0.5 text-red-500">·{deletedCount}</span>
+          )}
+        </button>
+
+        <div className="flex-1" />
+
+        {/* CSV export */}
+        <button
+          type="button"
+          onClick={downloadCsv}
+          disabled={filtered.length === 0}
+          className="inline-flex items-center gap-1 rounded-full bg-stone-100 px-3 py-1 text-xs font-semibold text-stone-700 transition hover:bg-stone-200 disabled:opacity-40"
+        >
+          <Download size={11} />
+          CSV
+        </button>
       </div>
 
       {/* Search bar */}
@@ -241,7 +348,7 @@ function UserRow({
         onClick={onToggle}
         className={`cursor-pointer border-t border-stone-100 transition hover:bg-stone-50 ${
           expanded ? "bg-stone-50" : ""
-        }`}
+        } ${row.deletedAt ? "opacity-50" : ""}`}
       >
         <td className="whitespace-nowrap px-3 py-2.5 text-stone-700">
           {formatDate(row.createdAt)}
@@ -426,9 +533,150 @@ function UserDetail({ row }: { row: AdminUserRow }) {
         </DetailBlock>
       )}
 
+      <DetailBlock label="Admin notes">
+        <NotesEditor row={row} />
+      </DetailBlock>
+
       <DetailBlock label="Admin actions">
         <PlanChanger row={row} />
+        <div className="mt-3 border-t border-stone-100 pt-3">
+          <DeleteToggle row={row} />
+        </div>
       </DetailBlock>
+    </div>
+  );
+}
+
+function NotesEditor({ row }: { row: AdminUserRow }) {
+  const [notes, setNotes] = useState(row.adminNotes);
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const dirty = notes !== row.adminNotes;
+
+  async function save() {
+    setError(null);
+    setSaving(true);
+    try {
+      const res = await fetch("/api/admin/set-notes", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId: row.id, notes }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.ok) {
+        setError(data.detail || data.error || `HTTP ${res.status}`);
+        setSaving(false);
+        return;
+      }
+      setSaved(true);
+      setTimeout(() => setSaved(false), 1500);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div>
+      <textarea
+        value={notes}
+        onChange={(e) => setNotes(e.target.value)}
+        placeholder="e.g. emailed about feature request; interested in family plan; reported pregnancy bug"
+        rows={3}
+        maxLength={5000}
+        className="w-full resize-y rounded-lg border border-stone-200 bg-white p-2 text-xs text-stone-700 placeholder:text-stone-400 focus:border-peach-300 focus:outline-none focus:ring-2 focus:ring-peach-200"
+      />
+      <div className="mt-1.5 flex items-center justify-between">
+        <span className="text-[10px] text-stone-400">
+          {notes.length} / 5000
+        </span>
+        <button
+          type="button"
+          onClick={save}
+          disabled={!dirty || saving}
+          className="rounded-full bg-stone-900 px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-white transition hover:bg-stone-700 disabled:opacity-40"
+        >
+          {saving ? "Saving…" : saved ? "Saved ✓" : "Save notes"}
+        </button>
+      </div>
+      {error && <p className="mt-1 text-[11px] text-red-600">{error}</p>}
+    </div>
+  );
+}
+
+function DeleteToggle({ row }: { row: AdminUserRow }) {
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const deleted = row.deletedAt !== null;
+
+  async function run() {
+    const action = deleted ? "restore" : "delete";
+    if (
+      !confirm(
+        deleted
+          ? `Restore ${row.email}? They'll appear back in the active users list.`
+          : `Soft-delete ${row.email}?\n\n` +
+              `• Their auth session stays valid (they can still sign in until you remove them from Supabase Auth)\n` +
+              `• Their babies / foods / growth entries are preserved\n` +
+              `• Their Stripe subscription is NOT cancelled — do that separately\n` +
+              `• You can restore from the "Deleted" filter anytime`,
+      )
+    ) {
+      return;
+    }
+    setError(null);
+    setPending(true);
+    try {
+      const res = await fetch("/api/admin/delete-user", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId: row.id, action }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.ok) {
+        setError(data.detail || data.error || `HTTP ${res.status}`);
+        setPending(false);
+        return;
+      }
+      setTimeout(() => window.location.reload(), 400);
+    } catch (e) {
+      setError((e as Error).message);
+      setPending(false);
+    }
+  }
+
+  return (
+    <div>
+      {deleted ? (
+        <button
+          type="button"
+          onClick={run}
+          disabled={pending}
+          className="inline-flex items-center gap-1 rounded-full bg-mint-100 px-3 py-1.5 text-xs font-semibold text-mint-700 transition hover:bg-mint-200 disabled:opacity-50"
+        >
+          <Undo2 size={12} />
+          {pending ? "Restoring…" : "Restore account"}
+        </button>
+      ) : (
+        <button
+          type="button"
+          onClick={run}
+          disabled={pending}
+          className="inline-flex items-center gap-1 rounded-full bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-600 transition hover:bg-red-100 disabled:opacity-50"
+        >
+          <Trash2 size={12} />
+          {pending ? "Deleting…" : "Soft-delete account"}
+        </button>
+      )}
+      {error && <p className="mt-1 text-[11px] text-red-600">{error}</p>}
+      {deleted && row.deletedAt && (
+        <p className="mt-1 text-[10px] text-stone-500">
+          Deleted on {new Date(row.deletedAt).toLocaleString()}
+        </p>
+      )}
     </div>
   );
 }

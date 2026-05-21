@@ -70,7 +70,7 @@ export default async function AdminPage() {
   const profilesRes = await admin
     .from("profiles")
     .select(
-      "id, email, display_name, plan_type, pro_until, stripe_customer_id, stripe_subscription_id, created_at, updated_at",
+      "id, email, display_name, plan_type, pro_until, stripe_customer_id, stripe_subscription_id, admin_notes, deleted_at, created_at, updated_at",
     )
     .order("created_at", { ascending: false });
   if (profilesRes.error) {
@@ -138,6 +138,8 @@ export default async function AdminPage() {
       proUntil: p.pro_until ?? null,
       stripeCustomerId: p.stripe_customer_id ?? null,
       stripeSubscriptionId: p.stripe_subscription_id ?? null,
+      adminNotes: p.admin_notes ?? "",
+      deletedAt: p.deleted_at ?? null,
       lastSignInAt: authUser?.last_sign_in_at ?? null,
       createdAt: p.created_at,
       updatedAt: p.updated_at,
@@ -164,6 +166,22 @@ export default async function AdminPage() {
   const totalBabies = rows.reduce((a, r) => a + r.profileCount, 0);
   const totalPregnancies = rows.reduce((a, r) => a + r.pregnancyCount, 0);
   const activeAiToday = rows.filter((r) => r.aiToday > 0).length;
+
+  // Revenue: count only users with a real Stripe subscription. Admin-comp
+  // accounts (PRO_ALLOWLIST / set-plan endpoint) have plan_type=pro but
+  // no stripe_subscription_id — those don't count toward MRR.
+  const PRICES: Record<"plus" | "pro", number> = { plus: 20, pro: 100 };
+  const paidUsers = rows.filter(
+    (r) => r.stripeSubscriptionId && r.planType !== "free",
+  );
+  const compedUsers = rows.filter(
+    (r) => !r.stripeSubscriptionId && r.planType !== "free",
+  );
+  const monthlyRevenue = paidUsers.reduce(
+    (acc, r) => acc + PRICES[r.planType as "plus" | "pro"],
+    0,
+  );
+  const deletedCount = rows.filter((r) => r.deletedAt).length;
 
   // Activity feed — last 24 hours of user-level events.
   // For now: new signups + recent sign-ins. Plan changes would need an
@@ -232,6 +250,31 @@ export default async function AdminPage() {
             label="AI active today"
             value={activeAiToday}
             sub={`/ ${total} users`}
+          />
+        </section>
+
+        {/* Revenue tiles */}
+        <section className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <StatTile
+            label="Estimated MRR"
+            value={`$${monthlyRevenue}`}
+            sub={`${paidUsers.length} paying user${paidUsers.length === 1 ? "" : "s"}`}
+            accent="mint"
+          />
+          <StatTile
+            label="Comp'd accounts"
+            value={compedUsers.length}
+            sub="Plus/Pro without Stripe"
+          />
+          <StatTile
+            label="Total Plus/Pro"
+            value={planMix.plus + planMix.pro}
+            sub={`${total > 0 ? Math.round(((planMix.plus + planMix.pro) / total) * 100) : 0}% conversion`}
+          />
+          <StatTile
+            label="Deleted accounts"
+            value={deletedCount}
+            sub={deletedCount > 0 ? "soft-deleted" : "none"}
           />
         </section>
 
