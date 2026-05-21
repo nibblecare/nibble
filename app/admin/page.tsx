@@ -107,6 +107,18 @@ export default async function AdminPage() {
   }
   const usageRows = usageRes.data;
 
+  // Auth users (gives us last_sign_in_at). Uses the admin auth API,
+  // which is the official way to query auth.users from a server.
+  const authRes = await admin.auth.admin.listUsers({ perPage: 1000 });
+  if (authRes.error) {
+    debugInfo.push(`auth.users query error: ${authRes.error.message}`);
+  } else {
+    debugInfo.push(
+      `auth users fetched: ${authRes.data?.users?.length ?? 0}`,
+    );
+  }
+  const authUsers = authRes.data?.users ?? [];
+
   // Build the joined rows.
   const rows: AdminUserRow[] = (profiles ?? []).map((p) => {
     const myBabies = (babies ?? []).filter((b) => b.user_id === p.id);
@@ -117,6 +129,7 @@ export default async function AdminPage() {
       (acc, u) => acc + (u.message_count ?? 0),
       0,
     );
+    const authUser = authUsers.find((u) => u.id === p.id);
     return {
       id: p.id,
       email: p.email ?? "",
@@ -125,6 +138,7 @@ export default async function AdminPage() {
       proUntil: p.pro_until ?? null,
       stripeCustomerId: p.stripe_customer_id ?? null,
       stripeSubscriptionId: p.stripe_subscription_id ?? null,
+      lastSignInAt: authUser?.last_sign_in_at ?? null,
       createdAt: p.created_at,
       updatedAt: p.updated_at,
       profileCount: myBabies.length,
@@ -150,6 +164,37 @@ export default async function AdminPage() {
   const totalBabies = rows.reduce((a, r) => a + r.profileCount, 0);
   const totalPregnancies = rows.reduce((a, r) => a + r.pregnancyCount, 0);
   const activeAiToday = rows.filter((r) => r.aiToday > 0).length;
+
+  // Activity feed — last 24 hours of user-level events.
+  // For now: new signups + recent sign-ins. Plan changes would need an
+  // event-log table; deferred.
+  const last24h = new Date();
+  last24h.setHours(last24h.getHours() - 24);
+  const recentSignups = rows
+    .filter((r) => new Date(r.createdAt) >= last24h)
+    .map((r) => ({
+      kind: "signup" as const,
+      email: r.email,
+      ts: r.createdAt,
+      plan: r.planType,
+    }));
+  const recentSignIns = rows
+    .filter(
+      (r) =>
+        r.lastSignInAt &&
+        new Date(r.lastSignInAt) >= last24h &&
+        // Don't duplicate-list as a sign-in event if the signup itself was within 24h
+        (!r.createdAt || new Date(r.lastSignInAt).getTime() - new Date(r.createdAt).getTime() > 60_000),
+    )
+    .map((r) => ({
+      kind: "signin" as const,
+      email: r.email,
+      ts: r.lastSignInAt!,
+      plan: r.planType,
+    }));
+  const activity = [...recentSignups, ...recentSignIns]
+    .sort((a, b) => new Date(b.ts).getTime() - new Date(a.ts).getTime())
+    .slice(0, 10);
 
   return (
     <main className="min-h-screen bg-stone-50">
@@ -190,6 +235,33 @@ export default async function AdminPage() {
           />
         </section>
 
+        {/* Activity feed — events in the last 24h */}
+        <section className="mt-6 rounded-2xl bg-white p-5 ring-1 ring-stone-200">
+          <h2 className="mb-3 flex items-center gap-2 font-display text-sm font-semibold text-stone-900">
+            Last 24 hours
+            <span className="rounded-full bg-stone-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-stone-500">
+              {activity.length}
+            </span>
+          </h2>
+          {activity.length === 0 ? (
+            <p className="text-xs text-stone-500">
+              No new signups or sign-ins in the last 24 hours.
+            </p>
+          ) : (
+            <ul className="space-y-1.5">
+              {activity.map((a, i) => (
+                <ActivityItem
+                  key={`${a.kind}-${a.email}-${i}`}
+                  kind={a.kind}
+                  email={a.email}
+                  ts={a.ts}
+                  plan={a.plan}
+                />
+              ))}
+            </ul>
+          )}
+        </section>
+
         {/* Debug panel — shows what the server saw when fetching */}
         <details className="mt-6 rounded-2xl bg-stone-100 p-3 text-xs">
           <summary className="cursor-pointer font-semibold text-stone-700">
@@ -228,6 +300,45 @@ function AdminErrorPage({
         </pre>
       </div>
     </main>
+  );
+}
+
+function ActivityItem({
+  kind,
+  email,
+  ts,
+  plan,
+}: {
+  kind: "signup" | "signin";
+  email: string;
+  ts: string;
+  plan: "free" | "plus" | "pro";
+}) {
+  const d = new Date(ts);
+  const now = new Date();
+  const diffMs = now.getTime() - d.getTime();
+  const diffMin = Math.floor(diffMs / 60_000);
+  const diffH = Math.floor(diffMin / 60);
+  const when =
+    diffMin < 1
+      ? "just now"
+      : diffMin < 60
+        ? `${diffMin}m ago`
+        : `${diffH}h ago`;
+  const verb = kind === "signup" ? "signed up" : "signed in";
+  const dotColor = kind === "signup" ? "bg-mint-500" : "bg-sky-400";
+  return (
+    <li className="flex items-center gap-3 rounded-xl py-1.5 text-sm">
+      <span className={`h-1.5 w-1.5 flex-shrink-0 rounded-full ${dotColor}`} />
+      <span className="min-w-0 flex-1 truncate text-stone-800">
+        <span className="font-medium">{email}</span>{" "}
+        <span className="text-stone-500">{verb}</span>
+      </span>
+      <span className="flex-shrink-0 text-xs uppercase tracking-wide text-stone-400">
+        {plan}
+      </span>
+      <span className="flex-shrink-0 text-xs text-stone-400">{when}</span>
+    </li>
   );
 }
 

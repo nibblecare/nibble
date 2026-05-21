@@ -1,7 +1,16 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { ChevronDown, ChevronUp, Search, Baby, Heart, Sparkles, ExternalLink } from "lucide-react";
+import {
+  ChevronDown,
+  ChevronUp,
+  Search,
+  Baby,
+  Heart,
+  Sparkles,
+  ExternalLink,
+  Mail,
+} from "lucide-react";
 
 export interface AdminUserRow {
   id: string;
@@ -11,6 +20,7 @@ export interface AdminUserRow {
   proUntil: string | null;
   stripeCustomerId: string | null;
   stripeSubscriptionId: string | null;
+  lastSignInAt: string | null;
   createdAt: string;
   updatedAt: string;
   profileCount: number;
@@ -22,21 +32,40 @@ export interface AdminUserRow {
 
 type SortKey =
   | "createdAt"
+  | "lastSignInAt"
   | "email"
   | "planType"
   | "profileCount"
   | "aiToday"
   | "aiLast7Days";
 
+type PlanFilter = "all" | "free" | "plus" | "pro";
+
 export function AdminUserTable({ rows }: { rows: AdminUserRow[] }) {
   const [query, setQuery] = useState("");
+  const [planFilter, setPlanFilter] = useState<PlanFilter>("all");
   const [sortKey, setSortKey] = useState<SortKey>("createdAt");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
   const [expanded, setExpanded] = useState<string | null>(null);
 
+  // Per-plan counts for the filter chips (use unfiltered rows so the
+  // counts stay stable as you flip between chips).
+  const planCounts = useMemo(
+    () => ({
+      all: rows.length,
+      free: rows.filter((r) => r.planType === "free").length,
+      plus: rows.filter((r) => r.planType === "plus").length,
+      pro: rows.filter((r) => r.planType === "pro").length,
+    }),
+    [rows],
+  );
+
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     let out = rows;
+    if (planFilter !== "all") {
+      out = out.filter((r) => r.planType === planFilter);
+    }
     if (q) {
       out = out.filter(
         (r) =>
@@ -57,7 +86,7 @@ export function AdminUserTable({ rows }: { rows: AdminUserRow[] }) {
       return sortDir === "asc" ? cmp : -cmp;
     });
     return out;
-  }, [rows, query, sortKey, sortDir]);
+  }, [rows, query, planFilter, sortKey, sortDir]);
 
   function toggleSort(k: SortKey) {
     if (sortKey === k) {
@@ -70,6 +99,31 @@ export function AdminUserTable({ rows }: { rows: AdminUserRow[] }) {
 
   return (
     <div className="overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-stone-200">
+      {/* Filter chips */}
+      <div className="flex flex-wrap items-center gap-1.5 border-b border-stone-100 px-4 py-2.5">
+        {(["all", "free", "plus", "pro"] as const).map((p) => (
+          <button
+            key={p}
+            type="button"
+            onClick={() => setPlanFilter(p)}
+            className={`rounded-full px-3 py-1 text-xs font-semibold uppercase tracking-wider transition ${
+              planFilter === p
+                ? p === "pro"
+                  ? "bg-stone-900 text-white"
+                  : p === "plus"
+                    ? "bg-peach-500 text-white"
+                    : p === "free"
+                      ? "bg-stone-200 text-stone-700"
+                      : "bg-stone-700 text-white"
+                : "bg-stone-50 text-stone-500 hover:bg-stone-100"
+            }`}
+          >
+            {p}{" "}
+            <span className="ml-0.5 opacity-70">{planCounts[p]}</span>
+          </button>
+        ))}
+      </div>
+
       {/* Search bar */}
       <div className="flex items-center gap-2 border-b border-stone-100 px-4 py-3">
         <Search size={16} className="text-stone-400" />
@@ -97,6 +151,9 @@ export function AdminUserTable({ rows }: { rows: AdminUserRow[] }) {
               <Th sorted={sortKey === "planType"} dir={sortDir} onClick={() => toggleSort("planType")}>
                 Plan
               </Th>
+              <Th sorted={sortKey === "lastSignInAt"} dir={sortDir} onClick={() => toggleSort("lastSignInAt")}>
+                Last seen
+              </Th>
               <Th sorted={sortKey === "profileCount"} dir={sortDir} onClick={() => toggleSort("profileCount")}>
                 Profiles
               </Th>
@@ -107,13 +164,14 @@ export function AdminUserTable({ rows }: { rows: AdminUserRow[] }) {
                 AI (7d)
               </Th>
               <Th>Billing</Th>
+              <Th>Email</Th>
               <th className="px-3 py-2.5" />
             </tr>
           </thead>
           <tbody>
             {filtered.length === 0 ? (
               <tr>
-                <td colSpan={8} className="px-4 py-10 text-center text-sm text-stone-500">
+                <td colSpan={10} className="px-4 py-10 text-center text-sm text-stone-500">
                   No users match this search.
                 </td>
               </tr>
@@ -199,6 +257,13 @@ function UserRow({
         <td className="px-3 py-2.5">
           <PlanBadge plan={row.planType} />
         </td>
+        <td className="whitespace-nowrap px-3 py-2.5 text-stone-700">
+          {row.lastSignInAt ? (
+            formatRelative(row.lastSignInAt)
+          ) : (
+            <span className="text-stone-400">never</span>
+          )}
+        </td>
         <td className="px-3 py-2.5 text-stone-700">
           <span className="inline-flex items-center gap-1">
             {row.profileCount > 0 ? (
@@ -238,13 +303,23 @@ function UserRow({
             <span className="text-xs text-stone-400">—</span>
           )}
         </td>
+        <td className="px-3 py-2.5">
+          <a
+            href={`mailto:${row.email}`}
+            onClick={(e) => e.stopPropagation()}
+            className="inline-flex items-center gap-1 text-xs font-medium text-stone-600 hover:text-stone-900 hover:underline"
+            aria-label={`Email ${row.email}`}
+          >
+            <Mail size={12} /> Email
+          </a>
+        </td>
         <td className="px-3 py-2.5 text-stone-400">
           {expanded ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
         </td>
       </tr>
       {expanded && (
         <tr className="border-t border-stone-100 bg-stone-50">
-          <td colSpan={8} className="px-6 py-4">
+          <td colSpan={10} className="px-6 py-4">
             <UserDetail row={row} />
           </td>
         </tr>
@@ -312,6 +387,10 @@ function UserDetail({ row }: { row: AdminUserRow }) {
         <p>
           <span className="text-stone-500">Joined:</span>{" "}
           {formatDateTime(row.createdAt)}
+        </p>
+        <p>
+          <span className="text-stone-500">Last sign-in:</span>{" "}
+          {row.lastSignInAt ? formatDateTime(row.lastSignInAt) : "never"}
         </p>
         <p>
           <span className="text-stone-500">Last profile update:</span>{" "}
@@ -476,6 +555,22 @@ function PlanBadge({ plan }: { plan: "free" | "plus" | "pro" }) {
 function formatDate(iso: string): string {
   return new Date(iso).toLocaleDateString("en-US", {
     year: "numeric",
+    month: "short",
+    day: "numeric",
+  });
+}
+
+/** Relative time like "3m ago", "2h ago", "5d ago" — used for Last seen. */
+function formatRelative(iso: string): string {
+  const ms = Date.now() - new Date(iso).getTime();
+  const min = Math.floor(ms / 60_000);
+  if (min < 1) return "just now";
+  if (min < 60) return `${min}m ago`;
+  const hr = Math.floor(min / 60);
+  if (hr < 24) return `${hr}h ago`;
+  const day = Math.floor(hr / 24);
+  if (day < 30) return `${day}d ago`;
+  return new Date(iso).toLocaleDateString("en-US", {
     month: "short",
     day: "numeric",
   });
