@@ -22,6 +22,7 @@ import { useUser, useActiveBaby, useBabies } from "@/lib/hooks";
 import { usePreferences, notificationSummary } from "@/lib/preferences";
 import { ageInMonths, formatBabyAge } from "@/lib/utils";
 import { daysUntilProExpires } from "@/lib/referrals";
+import { clearUser } from "@/lib/storage";
 
 const APP_VERSION = "0.1.0";
 
@@ -78,11 +79,26 @@ function SettingsContent() {
       ? `${sharingStats.invitedCount} invited · ${sharingStats.monthsEarned}mo earned`
       : "Invite & earn Pro";
 
-  function signOut() {
+  async function signOut() {
     if (typeof window !== "undefined") {
       sessionStorage.setItem("nibble:signed_out", "1");
     }
-    router.push("/");
+    // Clear localStorage user data (babies, foods, growth, prefs scoped to
+    // the previous user) so the next login doesn't inherit their state.
+    clearUser();
+    // Clear the Supabase auth cookie + invalidate the session server-side.
+    // GET works as a fallback if the form-style POST is blocked anywhere.
+    try {
+      await fetch("/auth/logout", { method: "POST" });
+    } catch {
+      // Network failure shouldn't trap the user on settings.
+    }
+    // Hard navigate so React state is fully reset.
+    if (typeof window !== "undefined") {
+      window.location.href = "/";
+    } else {
+      router.push("/");
+    }
   }
 
   return (

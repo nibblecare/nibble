@@ -53,14 +53,24 @@ function Body() {
     setTimeout(() => setSaved(false), 1200);
   }
 
-  function signOut() {
-    // Clear the active session marker. In a real app this would clear an
-    // auth token; here we just bounce to landing without wiping data.
-    // For the demo we keep storage intact — they can sign back in.
+  async function signOut() {
     if (typeof window !== "undefined") {
       sessionStorage.setItem("nibble:signed_out", "1");
     }
-    router.push("/");
+    // Clear localStorage (babies, foods, growth) so a different user
+    // signing in next doesn't inherit the previous user's state.
+    clearUser();
+    // Clear the Supabase auth cookie server-side.
+    try {
+      await fetch("/auth/logout", { method: "POST" });
+    } catch {
+      // ignore network errors — local state is already cleared
+    }
+    if (typeof window !== "undefined") {
+      window.location.href = "/";
+    } else {
+      router.push("/");
+    }
   }
 
   function deleteAccount() {

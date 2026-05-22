@@ -14,7 +14,7 @@ import {
   Bot,
 } from "lucide-react";
 import { useUser } from "@/lib/hooks";
-import { ensurePlanFromAllowlist } from "@/lib/storage";
+import { ensurePlanFromAllowlist, clearUser } from "@/lib/storage";
 import { REWARD_DAYS_PER_REFERRAL } from "@/lib/referrals";
 import { getSession } from "@/lib/auth";
 
@@ -48,6 +48,24 @@ export function AppShell({
     async function check() {
       const session = await getSession().catch(() => null);
       if (cancelled) return;
+
+      // Detect "wrong user" state: Supabase session is for user A but
+      // localStorage still has user B's data (happens when a previous
+      // user signed out without clearing storage, then a new user signed
+      // in). Self-heal by wiping localStorage and reloading — the next
+      // load reads only Supabase auth as the source of truth.
+      const sessionEmail = (session as { user?: { email?: string } } | null)
+        ?.user?.email?.toLowerCase();
+      const localEmail = user?.email?.toLowerCase();
+      if (sessionEmail && localEmail && sessionEmail !== localEmail) {
+        console.warn(
+          "[AppShell] user mismatch — clearing localStorage and reloading",
+          { sessionEmail, localEmail },
+        );
+        clearUser();
+        if (typeof window !== "undefined") window.location.reload();
+        return;
+      }
 
       // User is considered onboarded once they have at least one baby
       // profile with a birthdate set. With multi-profile support, that's
