@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
-import { Heart, Gift, ChevronDown } from "lucide-react";
+import { Gift, ChevronDown } from "lucide-react";
+import { Logo } from "@/components/Logo";
 import {
   normalizeCode,
   REWARD_DAYS_PER_REFERRAL,
@@ -95,9 +96,7 @@ function SignupForm() {
 
         <div className="rounded-3xl bg-white p-8 shadow-sm ring-1 ring-stone-100">
           <div className="mb-6 flex items-center justify-center">
-            <div className="flex h-14 w-14 items-center justify-center rounded-full bg-peach-500 text-white shadow-md">
-              <Heart size={26} fill="currentColor" />
-            </div>
+            <Logo size={56} priority />
           </div>
           <h1 className="text-center font-display text-2xl font-semibold text-stone-900">
             Create your account

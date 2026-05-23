@@ -8,7 +8,6 @@ import {
   History,
   Settings,
   TrendingUp,
-  Heart,
   Sparkles,
   X,
   Bot,
@@ -17,6 +16,7 @@ import { useUser } from "@/lib/hooks";
 import { ensurePlanFromAllowlist, clearUser } from "@/lib/storage";
 import { REWARD_DAYS_PER_REFERRAL } from "@/lib/referrals";
 import { getSession } from "@/lib/auth";
+import { Logo } from "@/components/Logo";
 
 export function AppShell({
   children,
@@ -109,9 +109,7 @@ export function AppShell({
       <header className="hidden border-b border-stone-200 bg-white md:block">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
           <Link href="/dashboard" className="flex items-center gap-2">
-            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-peach-500 text-white">
-              <Heart size={16} fill="currentColor" />
-            </div>
+            <Logo size={36} priority />
             <span className="font-display text-lg font-semibold">Nibble</span>
           </Link>
           <nav className="flex items-center gap-1">
@@ -127,9 +125,7 @@ export function AppShell({
       {/* Mobile top header */}
       <header className="flex items-center justify-between border-b border-stone-200 bg-white px-5 py-4 md:hidden">
         <Link href="/dashboard" className="flex items-center gap-2">
-          <div className="flex h-8 w-8 items-center justify-center rounded-full bg-peach-500 text-white">
-            <Heart size={16} fill="currentColor" />
-          </div>
+          <Logo size={36} priority />
           <span className="font-display text-lg font-semibold">Nibble</span>
         </Link>
         <Link

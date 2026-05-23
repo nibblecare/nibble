@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Heart } from "lucide-react";
+import { Logo } from "@/components/Logo";
 import { getUser, saveUser, addBabyProfile } from "@/lib/storage";
 import { track } from "@/lib/analytics";
 import { AllergyEditor } from "@/components/settings/AllergyEditor";
@@ -135,9 +135,7 @@ export default function OnboardingPage() {
     <main className="min-h-screen bg-gradient-to-b from-cream-50 via-peach-50 to-cream-50 px-6 py-10">
       <div className="mx-auto max-w-md">
         <div className="mb-6 flex items-center justify-center gap-2">
-          <div className="flex h-10 w-10 items-center justify-center rounded-full bg-peach-500 text-white">
-            <Heart size={18} fill="currentColor" />
-          </div>
+          <Logo size={40} priority />
           <span className="font-display text-lg font-semibold">Nibble</span>
         </div>
 
@@ -202,8 +200,8 @@ export default function OnboardingPage() {
 function Welcome({ onNext }: { onNext: () => void }) {
   return (
     <div className="text-center">
-      <div className="mx-auto mb-6 flex h-20 w-20 items-center justify-center rounded-3xl bg-peach-100 text-peach-600">
-        <Heart size={36} fill="currentColor" />
+      <div className="mx-auto mb-6">
+        <Logo size={88} priority />
       </div>
       <h2 className="font-display text-2xl font-semibold text-stone-900">
         Welcome to Nibble!

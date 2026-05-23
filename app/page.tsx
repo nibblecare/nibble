@@ -22,6 +22,7 @@ import {
   PLUS_FEATURES,
   PRO_FEATURES,
 } from "@/lib/constants";
+import { Logo } from "@/components/Logo";
 
 export default function LandingPage() {
   return (
@@ -29,7 +30,7 @@ export default function LandingPage() {
       {/* Top bar */}
       <header className="mx-auto flex max-w-6xl items-center justify-between px-6 py-5">
         <div className="flex items-center gap-2">
-          <Logo />
+          <Logo size={36} priority />
           <span className="font-display text-xl font-semibold text-stone-800">
             {APP_NAME}
           </span>
@@ -378,7 +379,7 @@ export default function LandingPage() {
         <div className="mx-auto max-w-6xl px-6">
           <div className="flex flex-col items-center justify-between gap-4 text-sm text-stone-500 sm:flex-row">
             <div className="flex items-center gap-2">
-              <Logo size={20} />
+              <Logo size={24} />
               <span>© 2026 {APP_NAME}. Built for the people you love most.</span>
             </div>
             <div className="flex gap-6">
@@ -606,17 +607,6 @@ function FeatureCard({
         {title}
       </h3>
       <p className="leading-relaxed text-stone-600">{body}</p>
-    </div>
-  );
-}
-
-function Logo({ size = 28 }: { size?: number }) {
-  return (
-    <div
-      className="flex items-center justify-center rounded-full bg-peach-500 text-white"
-      style={{ width: size, height: size }}
-    >
-      <Heart size={size * 0.55} fill="currentColor" />
     </div>
   );
 }
