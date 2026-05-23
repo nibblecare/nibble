@@ -3,13 +3,13 @@ import "./globals.css";
 import { PostHogProvider } from "@/components/PostHogProvider";
 
 export const metadata: Metadata = {
-  title: "Nibble — Your AI-Powered Baby Nutrition Tracker",
+  title: "Nibble — AI nutrition for pregnancy and beyond",
   description:
-    "Know your baby's growth, track your baby's meals, and stay on top of your nutrients — all in one place.",
+    "Track every nutrient your baby is getting — from conception to age 5. WHO/IOM-aligned targets, AI guidance, medical image analysis. Built for pregnant women and new parents who want certainty, not guesswork.",
   openGraph: {
-    title: "Nibble — Baby Nutrition Tracker",
+    title: "Nibble — AI nutrition for pregnancy and beyond",
     description:
-      "Track your baby's nutrition with AI-powered Snap & Scan, growth tracking, and weekly reports.",
+      "Folate, iron, DHA, choline — the nutrients that build your baby's brain are easy to miss. Nibble shows you exactly what you're giving them.",
     type: "website",
   },
 };

@@ -1,7 +1,7 @@
 export const APP_NAME = "Nibble";
-export const APP_TAGLINE = "Your AI-Powered Baby Nutrition Tracker";
+export const APP_TAGLINE = "AI nutrition for pregnancy and beyond";
 export const APP_SUBHEADLINE =
-  "Know your baby's growth, track your baby's meals, and stay on top of your nutrients — all in one place.";
+  "Folate. Iron. DHA. Choline. The nutrients your baby's brain is built from are easy to miss. Nibble shows you exactly what you're giving them — every meal, every week, all the way to age 5.";
 
 export const FREE_SCAN_LIMIT = 5;
 
