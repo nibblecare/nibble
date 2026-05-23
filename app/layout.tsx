@@ -6,18 +6,12 @@ export const metadata: Metadata = {
   title: "Nibble — AI nutrition for pregnancy and beyond",
   description:
     "Track every nutrient your baby is getting — from conception to age 5. WHO/IOM-aligned targets, AI guidance, medical image analysis. Built for pregnant women and new parents who want certainty, not guesswork.",
-  manifest: "/manifest.json",
   icons: {
     icon: [
       { url: "/favicon.png", type: "image/png" },
       { url: "/nibble-logo-200.png", type: "image/png", sizes: "200x200" },
     ],
     apple: "/nibble-logo-200.png",
-  },
-  appleWebApp: {
-    capable: true,
-    statusBarStyle: "default",
-    title: "Nibble",
   },
   openGraph: {
     title: "Nibble — AI nutrition for pregnancy and beyond",

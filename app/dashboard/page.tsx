@@ -10,7 +10,6 @@ import { PhotoInput, type PhotoInputHandle } from "@/components/PhotoPicker";
 import { SearchSheet } from "@/components/SearchSheet";
 import { DailySummaryBanner } from "@/components/DailySummaryBanner";
 import { FetusWeekCard } from "@/components/FetusWeekCard";
-import { PushOptInModal } from "@/components/PushOptInModal";
 import { ProfileSwitcher } from "@/components/ProfileSwitcher";
 import { useUser, useActiveBaby, useTodaysFoods } from "@/lib/hooks";
 import {
@@ -131,9 +130,6 @@ function DashboardContent() {
       {/* Pregnancy users see the baby's weekly message + illustration;
           baby-mode users see the regular AI daily summary. */}
       {pregnancy ? <FetusWeekCard /> : <DailySummaryBanner />}
-
-      {/* One-time push notification opt-in (pregnancy mode only for v1). */}
-      <PushOptInModal />
 
       {/* Quick log: search bar + scan buttons */}
       <div className="space-y-2">
