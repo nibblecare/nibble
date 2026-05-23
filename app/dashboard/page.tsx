@@ -9,6 +9,7 @@ import { NutrientBar } from "@/components/NutrientBar";
 import { PhotoInput, type PhotoInputHandle } from "@/components/PhotoPicker";
 import { SearchSheet } from "@/components/SearchSheet";
 import { DailySummaryBanner } from "@/components/DailySummaryBanner";
+import { FetusWeekCard } from "@/components/FetusWeekCard";
 import { ProfileSwitcher } from "@/components/ProfileSwitcher";
 import { useUser, useActiveBaby, useTodaysFoods } from "@/lib/hooks";
 import {
@@ -126,20 +127,9 @@ function DashboardContent() {
         </div>
       </div>
 
-      {pregnancy && (
-        <div className="rounded-2xl bg-gradient-to-r from-lilac-100 via-cream-50 to-mint-100 p-4 text-sm text-stone-700 ring-1 ring-lilac-200">
-          <p className="flex items-center gap-1.5 font-semibold text-lilac-500">
-            <Heart size={14} />
-            Trimester {trimester} · {goals.calories} kcal/day target
-          </p>
-          <p className="mt-1 text-xs text-stone-600">
-            {PREGNANCY_NOTES[trimester]}
-          </p>
-        </div>
-      )}
-
-      {/* AI daily summary (Pro) */}
-      <DailySummaryBanner />
+      {/* Pregnancy users see the baby's weekly message + illustration;
+          baby-mode users see the regular AI daily summary. */}
+      {pregnancy ? <FetusWeekCard /> : <DailySummaryBanner />}
 
       {/* Quick log: search bar + scan buttons */}
       <div className="space-y-2">
