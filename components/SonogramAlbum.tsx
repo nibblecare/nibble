@@ -157,11 +157,13 @@ export function SonogramAlbum({ baby }: { baby: BabyProfile }) {
         </div>
       </div>
 
+      {/* No `capture` attribute → iOS shows the native action sheet
+          (Photo Library / Take Photo / Choose File) instead of jumping
+          straight to the camera. */}
       <input
         ref={fileInputRef}
         type="file"
         accept="image/*"
-        capture="environment"
         className="hidden"
         onChange={(e) => {
           const f = e.target.files?.[0];
