@@ -80,7 +80,8 @@ export async function POST(req: Request) {
     const session = await createCheckoutSession({
       customerEmail: userEmail,
       priceId,
-      successUrl: `${origin}/settings?upgraded=${tier}`,
+      // Stripe substitutes {CHECKOUT_SESSION_ID} server-side.
+      successUrl: `${origin}/thank-you?session_id={CHECKOUT_SESSION_ID}&tier=${tier}`,
       cancelUrl: `${origin}/settings`,
       clientReferenceId: userId,
     });

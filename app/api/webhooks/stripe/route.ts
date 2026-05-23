@@ -61,11 +61,14 @@ export async function POST(req: Request) {
         // Pull the active subscription so we know which price was purchased.
         let tier: "plus" | "pro" | "free" = "free";
         let priceId: string | null = null;
+        let interval: "monthly" | "annual" | null = null;
         if (subscriptionId && stripe) {
           try {
             const sub = await stripe.subscriptions.retrieve(subscriptionId);
             priceId = sub.items.data[0]?.price.id ?? null;
             tier = tierForPriceId(priceId) as "plus" | "pro" | "free";
+            const recurring = sub.items.data[0]?.price.recurring;
+            interval = recurring?.interval === "year" ? "annual" : "monthly";
           } catch (e) {
             console.error("[stripe-webhook] sub retrieve failed", e);
           }
@@ -96,6 +99,100 @@ export async function POST(req: Request) {
               console.error("[stripe-webhook] posthog capture failed", e),
             );
           }
+        }
+
+        // Audit row in `payments`. Idempotent via UNIQUE(stripe_event_id).
+        if (tier !== "free") {
+          await supabase
+            .from("payments")
+            .upsert(
+              {
+                stripe_event_id: event.id,
+                stripe_session_id: session.id,
+                stripe_subscription_id: subscriptionId,
+                stripe_customer_id: customerId,
+                stripe_price_id: priceId,
+                user_id: userId,
+                email: session.customer_details?.email ?? null,
+                tier,
+                interval,
+                amount_cents: session.amount_total ?? 0,
+                currency: session.currency ?? "usd",
+                event_type: "checkout.session.completed",
+              },
+              { onConflict: "stripe_event_id", ignoreDuplicates: true },
+            )
+            .then(({ error }) => {
+              if (error) console.error("[stripe-webhook] payments insert failed", error);
+            });
+        }
+        break;
+      }
+
+      // Subscription renewals come through invoice.paid. We use
+      // billing_reason to skip the initial invoice (already captured by
+      // checkout.session.completed above).
+      case "invoice.paid": {
+        const invoice = event.data.object as Stripe.Invoice;
+        const billingReason = invoice.billing_reason;
+        // Skip the very first invoice — checkout.session.completed already
+        // wrote that row. We only want renewals here.
+        if (billingReason !== "subscription_cycle" && billingReason !== "subscription_update") {
+          break;
+        }
+
+        const customerId =
+          typeof invoice.customer === "string" ? invoice.customer : null;
+        const subscriptionId =
+          typeof (invoice as unknown as { subscription?: string }).subscription === "string"
+            ? ((invoice as unknown as { subscription?: string }).subscription ?? null)
+            : null;
+        const rawPrice = invoice.lines?.data?.[0]?.pricing?.price_details?.price ?? null;
+        const priceId: string | null =
+          typeof rawPrice === "string" ? rawPrice : rawPrice?.id ?? null;
+        const tier = tierForPriceId(priceId) as "plus" | "pro" | "free";
+        const lineInterval = invoice.lines?.data?.[0]?.period;
+        const interval: "monthly" | "annual" | null =
+          lineInterval && lineInterval.end - lineInterval.start > 60 * 60 * 24 * 60
+            ? "annual"
+            : "monthly";
+
+        // Look up user_id by customer.
+        let userId: string | null = null;
+        try {
+          const { data: profile } = await supabase
+            .from("profiles")
+            .select("id")
+            .eq("stripe_customer_id", customerId)
+            .single();
+          userId = profile?.id ?? null;
+        } catch {
+          // ignore
+        }
+
+        if (tier !== "free") {
+          await supabase
+            .from("payments")
+            .upsert(
+              {
+                stripe_event_id: event.id,
+                stripe_invoice_id: invoice.id,
+                stripe_subscription_id: subscriptionId,
+                stripe_customer_id: customerId,
+                stripe_price_id: priceId,
+                user_id: userId,
+                email: invoice.customer_email ?? null,
+                tier,
+                interval,
+                amount_cents: invoice.amount_paid ?? 0,
+                currency: invoice.currency ?? "usd",
+                event_type: "invoice.paid",
+              },
+              { onConflict: "stripe_event_id", ignoreDuplicates: true },
+            )
+            .then(({ error }) => {
+              if (error) console.error("[stripe-webhook] renewal insert failed", error);
+            });
         }
         break;
       }

@@ -25,6 +25,7 @@ export function track(
 export type NibbleEvent =
   | "paywall_opened"
   | "checkout_started"
+  | "purchase_completed"
   | "onboarding_completed"
   | "profile_added"
   | "profile_deleted"
