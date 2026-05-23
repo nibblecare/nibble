@@ -1,0 +1,15 @@
+{
+  "name": "Nibble — AI nutrition for pregnancy and beyond",
+  "short_name": "Nibble",
+  "description": "Track every nutrient your baby is getting — from conception to age 5.",
+  "start_url": "/dashboard",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#FFFBF5",
+  "theme_color": "#E47B8E",
+  "icons": [
+    { "src": "/nibble-logo-200.png", "sizes": "200x200", "type": "image/png", "purpose": "any" },
+    { "src": "/nibble-logo.png", "sizes": "2000x2000", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

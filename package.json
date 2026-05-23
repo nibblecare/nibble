@@ -17,6 +17,7 @@
     "@ffmpeg/util": "^0.12.2",
     "@supabase/ssr": "^0.10.3",
     "@supabase/supabase-js": "^2.105.4",
+    "@types/web-push": "^3.6.4",
     "ai": "^6.0.178",
     "clsx": "^2.1.1",
     "date-fns": "^4.1.0",
@@ -29,6 +30,7 @@
     "react-dom": "^19.0.0",
     "stripe": "^22.1.1",
     "tailwind-merge": "^2.5.5",
+    "web-push": "^3.6.7",
     "zod": "^4.4.3"
   },
   "devDependencies": {
