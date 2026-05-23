@@ -70,7 +70,14 @@ export function AppShell({
       // User is considered onboarded once they have at least one baby
       // profile with a birthdate set. With multi-profile support, that's
       // the first entry in babies[].
-      const hasLocalProfile = Boolean(user?.babies?.[0]?.birthdate);
+      // A profile is onboarded if it has a birthdate (baby mode) OR
+      // pregnancy info (dueDate / lastMenstrualPeriod).
+      const firstBaby = user?.babies?.[0];
+      const hasLocalProfile = Boolean(
+        firstBaby?.birthdate ||
+          firstBaby?.dueDate ||
+          firstBaby?.lastMenstrualPeriod,
+      );
       const hasSupabaseSession = Boolean(session);
 
       if (hasLocalProfile) {

@@ -39,9 +39,14 @@ const config: Config = {
           200: "#FFEDD0",
         },
         lilac: {
+          50: "#F5F0FB",
           100: "#E8E0F4",
           200: "#D1C2E9",
           300: "#B89FDC",
+          400: "#9B7BCB",
+          500: "#7E5BB8",
+          600: "#6845A0",
+          700: "#523682",
         },
       },
       fontFamily: {
