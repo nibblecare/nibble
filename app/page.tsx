@@ -494,43 +494,48 @@ function PricingCard({
   cta: { href: string; label: string; style: "neutral" | "primary" | "dark" };
   tone: "neutral" | "plus" | "pro";
 }) {
+  // Pro tier uses a "champagne" treatment: cream + lilac + peach gradient
+  // with a soft lilac glow. Reads premium without being heavy/dark; the
+  // lilac accent ties it to the pregnancy-first positioning at the top
+  // of the page (lilac is the pregnancy color throughout the app).
   const containerClass =
     tone === "plus"
       ? "relative overflow-hidden rounded-3xl bg-gradient-to-br from-peach-100 via-cream-50 to-mint-100 p-8 shadow-lg ring-2 ring-peach-300 lg:scale-[1.03]"
       : tone === "pro"
-        ? "relative overflow-hidden rounded-3xl bg-stone-900 p-8 text-cream-50 shadow-lg ring-1 ring-stone-800"
+        ? "relative overflow-hidden rounded-3xl bg-gradient-to-br from-cream-100 via-peach-50 to-lilac-100 p-8 shadow-xl shadow-lilac-200/40 ring-2 ring-lilac-300 lg:scale-[1.01]"
         : "relative rounded-3xl bg-white p-8 ring-1 ring-stone-200";
 
-  const titleClass = tone === "pro" ? "text-cream-50" : "text-stone-900";
-  const taglineClass = tone === "pro" ? "text-stone-300" : "text-stone-600";
-  const priceClass = tone === "pro" ? "text-cream-50" : "text-stone-900";
-  const priceSubClass = tone === "pro" ? "text-stone-400" : "text-stone-500";
+  const titleClass = "text-stone-900";
+  const taglineClass =
+    tone === "pro" ? "text-lilac-600" : "text-stone-600";
+  const priceClass = "text-stone-900";
+  const priceSubClass = "text-stone-500";
   const footnoteClass =
     tone === "plus"
       ? "text-peach-600"
       : tone === "pro"
-        ? "text-mint-300"
+        ? "text-lilac-500"
         : "text-stone-500";
   const checkClass =
     tone === "plus"
       ? "text-peach-500"
       : tone === "pro"
-        ? "text-mint-300"
+        ? "text-lilac-500"
         : "text-mint-500";
-  const featureClass = tone === "pro" ? "text-stone-200" : "text-stone-800";
+  const featureClass = "text-stone-800";
 
   const ctaClass =
     cta.style === "primary"
       ? "bg-peach-500 text-white shadow-md hover:bg-peach-600 hover:shadow-lg"
       : cta.style === "dark"
-        ? "bg-cream-50 text-stone-900 shadow-md hover:bg-white hover:shadow-lg"
+        ? "bg-lilac-400 text-white shadow-md hover:bg-lilac-500 hover:shadow-lg"
         : "bg-stone-100 text-stone-700 hover:bg-stone-200";
 
   const badgeClass =
     tone === "plus"
       ? "bg-peach-500 text-white"
       : tone === "pro"
-        ? "bg-mint-400 text-stone-900"
+        ? "bg-lilac-400 text-white"
         : "bg-stone-200 text-stone-700";
 
   return (

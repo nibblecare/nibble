@@ -182,7 +182,7 @@ export function AdminUserTable({ rows }: { rows: AdminUserRow[] }) {
             className={`rounded-full px-3 py-1 text-xs font-semibold uppercase tracking-wider transition ${
               planFilter === p
                 ? p === "pro"
-                  ? "bg-stone-900 text-white"
+                  ? "bg-lilac-400 text-white"
                   : p === "plus"
                     ? "bg-peach-500 text-white"
                     : p === "free"
@@ -771,7 +771,7 @@ function PlanChanger({ row }: { row: AdminUserRow }) {
           const buttonStyle = active
             ? "bg-stone-200 text-stone-700 cursor-default"
             : p === "pro"
-              ? "bg-stone-900 text-white hover:bg-stone-800"
+              ? "bg-lilac-400 text-white hover:bg-lilac-500"
               : p === "plus"
                 ? "bg-peach-500 text-white hover:bg-peach-600"
                 : "bg-stone-100 text-stone-700 hover:bg-stone-200";
@@ -877,7 +877,7 @@ function PlanBadge({ plan }: { plan: "free" | "plus" | "pro" }) {
   const style = {
     free: "bg-stone-200 text-stone-700",
     plus: "bg-peach-100 text-peach-700",
-    pro: "bg-stone-900 text-white",
+    pro: "bg-lilac-100 text-lilac-600",
   }[plan];
   return (
     <span className={`inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${style}`}>

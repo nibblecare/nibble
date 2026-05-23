@@ -211,7 +211,7 @@ export function Paywall({
                 <button
                   onClick={() => startCheckout("pro")}
                   disabled={loadingTier !== null}
-                  className="w-full rounded-full bg-stone-900 py-3 font-semibold text-white shadow-md transition hover:bg-stone-800 hover:shadow-lg disabled:opacity-60"
+                  className="w-full rounded-full bg-lilac-400 py-3 font-semibold text-white shadow-md transition hover:bg-lilac-500 hover:shadow-lg disabled:opacity-60"
                 >
                   {loadingTier === "pro" ? "Loading…" : "Get Pro"}
                 </button>
@@ -277,14 +277,16 @@ function TierCard({
     tone === "plus" && highlight
       ? "ring-2 ring-peach-400"
       : tone === "pro" && highlight
-        ? "ring-2 ring-stone-900"
-        : "ring-1 ring-stone-200";
+        ? "ring-2 ring-lilac-400 shadow-md shadow-lilac-200/50"
+        : tone === "pro"
+          ? "ring-1 ring-lilac-200"
+          : "ring-1 ring-stone-200";
 
   const badgeClass =
     tone === "plus"
       ? "bg-peach-100 text-peach-700"
       : tone === "pro"
-        ? "bg-stone-900 text-white"
+        ? "bg-lilac-100 text-lilac-600"
         : "bg-stone-100 text-stone-600";
 
   return (
