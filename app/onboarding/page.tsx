@@ -2,10 +2,19 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Baby, Heart } from "lucide-react";
+import { Baby, Heart, Users, Gift, Check, Share2 } from "lucide-react";
 import { Logo } from "@/components/Logo";
 import { getUser, saveUser, addBabyProfile } from "@/lib/storage";
 import { track } from "@/lib/analytics";
+import {
+  createInviteToken,
+  buildInviteUrl as buildCoParentUrl,
+} from "@/lib/share";
+import {
+  deriveReferralCode,
+  buildReferralUrl,
+  REWARD_DAYS_PER_REFERRAL,
+} from "@/lib/referrals";
 import { AllergyEditor } from "@/components/settings/AllergyEditor";
 import {
   ageInMonths,
@@ -28,7 +37,7 @@ import { gestationalWeeks } from "@/lib/utils";
 import { getCurrentUser } from "@/lib/auth";
 import { supabase } from "@/lib/supabase/client";
 
-type Step = 0 | 1 | 2 | 3 | 4;
+type Step = 0 | 1 | 2 | 3 | 4 | 5;
 type Mode = "baby" | "pregnancy";
 
 export default function OnboardingPage() {
@@ -98,7 +107,7 @@ export default function OnboardingPage() {
   // Step navigation — in pregnancy mode, skip the allergies step (3).
   function next() {
     setStep((s) => {
-      const candidate = Math.min(4, s + 1) as Step;
+      const candidate = Math.min(5, s + 1) as Step;
       if (isPregnancy && candidate === 3) return 4; // skip allergies
       return candidate;
     });
@@ -177,7 +186,10 @@ export default function OnboardingPage() {
       allergy_count: isPregnancy ? 0 : allergies.length,
       ...(isPregnancy ? { pregnancy_input: pregInput } : {}),
     });
-    router.push("/dashboard");
+
+    // Advance to the share step instead of going to dashboard. The user
+    // can skip from there if they don't want to invite anyone.
+    setStep(5);
   }
 
   if (!ready) {
@@ -188,8 +200,8 @@ export default function OnboardingPage() {
     );
   }
 
-  // Visible step dots — pregnancy mode shows 4 (skips allergies), baby shows 5.
-  const visibleSteps = isPregnancy ? [0, 1, 2, 4] : [0, 1, 2, 3, 4];
+  // Visible step dots — pregnancy mode shows 5 (skips allergies), baby shows 6.
+  const visibleSteps = isPregnancy ? [0, 1, 2, 4, 5] : [0, 1, 2, 3, 4, 5];
 
   return (
     <main className="min-h-screen bg-gradient-to-b from-cream-50 via-peach-50 to-cream-50 px-6 py-10">
@@ -269,6 +281,13 @@ export default function OnboardingPage() {
               lmp={lmp}
               onBack={back}
               onFinish={finish}
+            />
+          )}
+          {step === 5 && (
+            <InviteStep
+              babyName={babyName}
+              isPregnancy={isPregnancy}
+              onDone={() => router.push("/dashboard")}
             />
           )}
         </div>
@@ -902,6 +921,208 @@ function Disclaimer({
           Start tracking →
         </button>
       </div>
+    </div>
+  );
+}
+
+// ============================================================
+// Step 5: Invite co-parent + referral share
+// ============================================================
+// Shown after the profile is saved. Two cards: invite the other parent
+// (so they see the same baby on their device) and refer a friend (both
+// get free Pro days). Skippable — the bottom CTA always navigates to
+// the dashboard.
+
+function InviteStep({
+  babyName,
+  isPregnancy,
+  onDone,
+}: {
+  babyName: string;
+  isPregnancy: boolean;
+  onDone: () => void;
+}) {
+  const [coParentSent, setCoParentSent] = useState(false);
+  const [referralSent, setReferralSent] = useState(false);
+
+  const accent = isPregnancy ? "lilac" : "peach";
+
+  async function shareCoParent() {
+    const user = getUser();
+    if (!user) return;
+    try {
+      const token = createInviteToken(user);
+      const url = buildCoParentUrl(token);
+      const subject = isPregnancy
+        ? `Help me track our pregnancy on Nibble`
+        : `Help me track ${babyName || "our baby"}'s nutrition on Nibble`;
+      const text = isPregnancy
+        ? `I'm using Nibble to track our pregnancy nutrition. Join me so we can both log meals and see what nutrients we're getting:`
+        : `I'm using Nibble to track ${babyName || "our baby"}'s nutrition. Join me so we both see the same meals + growth:`;
+
+      if (navigator.share) {
+        await navigator.share({ title: subject, text: `${text}\n${url}`, url });
+      } else {
+        await navigator.clipboard.writeText(url);
+      }
+      setCoParentSent(true);
+      track("onboarding_completed", {
+        mode: isPregnancy ? "pregnancy" : "baby",
+        share_action: "co_parent",
+      });
+    } catch {
+      // User cancelled the share sheet — no-op.
+    }
+  }
+
+  async function shareReferral() {
+    const user = getUser();
+    if (!user) return;
+    try {
+      const code = user.referralCode ?? deriveReferralCode(user.email);
+      const url = buildReferralUrl(code);
+      const inviterName = user.displayName ?? user.email.split("@")[0];
+      const text = `${inviterName} invited you to Nibble — the AI nutrition tracker for pregnancy and baby. Sign up and we both get ${REWARD_DAYS_PER_REFERRAL} days of Pro free:`;
+
+      if (navigator.share) {
+        await navigator.share({
+          title: "Try Nibble — free Pro for both of us 🎁",
+          text: `${text}\n${url}`,
+          url,
+        });
+      } else {
+        await navigator.clipboard.writeText(url);
+      }
+      setReferralSent(true);
+      track("onboarding_completed", {
+        mode: isPregnancy ? "pregnancy" : "baby",
+        share_action: "referral",
+      });
+    } catch {
+      // User cancelled the share sheet — no-op.
+    }
+  }
+
+  return (
+    <div>
+      <h2 className="font-display text-2xl font-semibold text-stone-900">
+        One last thing
+      </h2>
+      <p className="mt-1 text-sm text-stone-500">
+        Nibble works better together. Both are optional — skip if you&apos;d
+        rather come back later.
+      </p>
+
+      {/* Co-parent invite */}
+      <ShareInviteCard
+        icon={<Users size={18} />}
+        title={isPregnancy ? "Invite your partner" : "Invite your co-parent"}
+        body={
+          isPregnancy
+            ? "Share pregnancy tracking so they see the same meals, nutrient targets, and weekly progress."
+            : `Share ${babyName || "your baby"}'s record so the other parent (or grandparent, sitter) sees the same meals and growth.`
+        }
+        cta={coParentSent ? "Link sent ✓" : "Send invite link"}
+        done={coParentSent}
+        onClick={shareCoParent}
+        accent={accent}
+        tone="primary"
+      />
+
+      {/* Referral */}
+      <ShareInviteCard
+        icon={<Gift size={18} />}
+        title={`Refer a friend — both get ${REWARD_DAYS_PER_REFERRAL} days of Pro`}
+        body="Send your invite link to another expecting parent. When they sign up, you both unlock a month of Pro features free."
+        cta={referralSent ? "Shared ✓" : "Get my referral link"}
+        done={referralSent}
+        onClick={shareReferral}
+        accent={accent}
+        tone="secondary"
+      />
+
+      <button
+        onClick={onDone}
+        className={`mt-8 w-full rounded-full py-3 font-semibold text-white shadow-md transition ${
+          isPregnancy
+            ? "bg-lilac-400 hover:bg-lilac-500"
+            : "bg-peach-500 hover:bg-peach-600"
+        }`}
+      >
+        {coParentSent || referralSent ? "Continue to dashboard →" : "Skip for now"}
+      </button>
+
+      <p className="mt-3 text-center text-xs text-stone-500">
+        You can always share later from{" "}
+        <span className="font-medium">Settings → Sharing & referrals</span>.
+      </p>
+    </div>
+  );
+}
+
+function ShareInviteCard({
+  icon,
+  title,
+  body,
+  cta,
+  done,
+  onClick,
+  accent,
+  tone,
+}: {
+  icon: React.ReactNode;
+  title: string;
+  body: string;
+  cta: string;
+  done: boolean;
+  onClick: () => void;
+  accent: "peach" | "lilac";
+  tone: "primary" | "secondary";
+}) {
+  const ringClass = done
+    ? accent === "lilac"
+      ? "ring-2 ring-lilac-300 bg-lilac-50"
+      : "ring-2 ring-peach-300 bg-peach-50"
+    : "ring-1 ring-stone-200 bg-white";
+  const iconBg =
+    tone === "primary"
+      ? accent === "lilac"
+        ? "bg-lilac-400 text-white"
+        : "bg-peach-500 text-white"
+      : "bg-mint-300 text-white";
+  const btnClass =
+    tone === "primary"
+      ? accent === "lilac"
+        ? "bg-lilac-400 hover:bg-lilac-500"
+        : "bg-peach-500 hover:bg-peach-600"
+      : "bg-mint-300 hover:bg-mint-500";
+
+  return (
+    <div className={`mt-5 rounded-2xl p-4 transition ${ringClass}`}>
+      <div className="flex items-start gap-3">
+        <div
+          className={`flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full ${iconBg}`}
+        >
+          {icon}
+        </div>
+        <div className="min-w-0 flex-1">
+          <p className="font-display text-base font-semibold text-stone-900">
+            {title}
+          </p>
+          <p className="mt-0.5 text-xs leading-relaxed text-stone-600">
+            {body}
+          </p>
+        </div>
+      </div>
+      <button
+        type="button"
+        onClick={onClick}
+        disabled={done}
+        className={`mt-3 flex w-full items-center justify-center gap-2 rounded-full py-2.5 text-sm font-semibold text-white shadow-sm transition disabled:opacity-90 ${btnClass}`}
+      >
+        {done ? <Check size={14} /> : <Share2 size={14} />}
+        {cta}
+      </button>
     </div>
   );
 }
