@@ -24,44 +24,84 @@ import { gestationalWeeks, trimesterFor } from "@/lib/utils";
 
 // ────────────────────────────────────────────────────────────────
 // Sprite-sheet constants
-// Adjust these if the source image's layout changes. The cropping
-// math derives entirely from these four numbers.
+// The source image at /public/fetus/grid.png is laid out as 8 columns
+// × 5 rows of cells. Each cell has:
+//   - a colored "Week N" badge at the top
+//   - 2-4 lines of description text below it
+//   - the illustration at the bottom (variable size, but its TOP edge
+//     varies because text length varies)
+//
+// Because the illustration's top edge is irregular, we crop a
+// generous bottom slice that's guaranteed to contain the full
+// illustration on every cell. Pad as needed (transparent whitespace
+// is fine — the illustration is centered visually).
 const COLS = 8;
 const ROWS = 5;
-// What fraction of each cell, vertically, is occupied by the illustration
-// (i.e. NOT the badge + text). Bottom 55% by default. Tune if the crop
-// shows too much text or clips the illustration.
-const ILLU_TOP_PCT = 45; // top of illustration as % from top of cell
-const ILLU_BOTTOM_PCT = 95; // bottom of illustration as % from top of cell
+// Fraction of each cell, from the top, where the illustration zone
+// BEGINS. Anything above this is text/badge that should be cropped
+// out. Bottom_pct should usually be 100 to keep the bottom of the
+// illustration. Tune up/down based on how the real image renders.
+const ILLU_TOP_PCT = 38;
+const ILLU_BOTTOM_PCT = 100;
 // ────────────────────────────────────────────────────────────────
 
-/** Compute the inline style for a given gestational week (1-40). */
-function spriteStyle(week: number): React.CSSProperties {
+/**
+ * Crop a single week's illustration from the master grid using Canvas.
+ * Cached per-week as a data URL so we only crop once. Falls back to
+ * null if the image hasn't loaded yet — the UI shows a placeholder.
+ */
+const cropCache = new Map<number, string>();
+let masterImage: HTMLImageElement | null = null;
+let masterPromise: Promise<HTMLImageElement> | null = null;
+
+function loadMaster(): Promise<HTMLImageElement> {
+  if (masterImage) return Promise.resolve(masterImage);
+  if (masterPromise) return masterPromise;
+  masterPromise = new Promise((resolve, reject) => {
+    const img = new window.Image();
+    img.crossOrigin = "anonymous";
+    img.onload = () => {
+      masterImage = img;
+      resolve(img);
+    };
+    img.onerror = (e) => reject(e);
+    img.src = "/fetus/grid.png";
+  });
+  return masterPromise;
+}
+
+async function cropWeek(week: number): Promise<string | null> {
   const w = Math.max(1, Math.min(COLS * ROWS, week));
+  if (cropCache.has(w)) return cropCache.get(w)!;
+
+  let img: HTMLImageElement;
+  try {
+    img = await loadMaster();
+  } catch {
+    return null;
+  }
+
   const idx = w - 1;
   const col = idx % COLS;
   const row = Math.floor(idx / COLS);
 
-  const illuHeightPct = ILLU_BOTTOM_PCT - ILLU_TOP_PCT; // e.g. 50%
-  const cellHeightFactor = 100 / illuHeightPct; // e.g. 2.0
-  // Background size: 8x wide, (5 * 2.0)x tall = 1000% (in the default 50% case)
-  const bgWidthPct = COLS * 100;
-  const bgHeightPct = ROWS * 100 * cellHeightFactor;
+  const cellW = img.naturalWidth / COLS;
+  const cellH = img.naturalHeight / ROWS;
+  const cropX = Math.round(col * cellW);
+  const cropY = Math.round(row * cellH + (ILLU_TOP_PCT / 100) * cellH);
+  const cropW = Math.round(cellW);
+  const cropH = Math.round(((ILLU_BOTTOM_PCT - ILLU_TOP_PCT) / 100) * cellH);
 
-  // Each cell after magnification has height = 100% * cellHeightFactor
-  // The illustration starts ILLU_TOP_PCT% down inside the cell.
-  // So Y-offset to align illustration's top with container's top:
-  //   yOffset = -(row * cellHeight + ILLU_TOP_PCT% * cellHeight)
-  //          = -(row + ILLU_TOP_PCT/100) * 100% * cellHeightFactor
-  const yPct = -(row + ILLU_TOP_PCT / 100) * 100 * cellHeightFactor;
-  const xPct = -col * 100;
+  const canvas = document.createElement("canvas");
+  canvas.width = cropW;
+  canvas.height = cropH;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return null;
+  ctx.drawImage(img, cropX, cropY, cropW, cropH, 0, 0, cropW, cropH);
 
-  return {
-    backgroundImage: "url(/fetus/grid.png)",
-    backgroundRepeat: "no-repeat",
-    backgroundSize: `${bgWidthPct}% ${bgHeightPct}%`,
-    backgroundPosition: `${xPct}% ${yPct}%`,
-  };
+  const dataUrl = canvas.toDataURL("image/png");
+  cropCache.set(w, dataUrl);
+  return dataUrl;
 }
 
 // ────────────────────────────────────────────────────────────────
@@ -131,7 +171,8 @@ export function FetusWeekCard() {
 
   const [message, setMessage] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  const [imageOk, setImageOk] = useState(true);
+  const [croppedUrl, setCroppedUrl] = useState<string | null>(null);
+  const [imageFailed, setImageFailed] = useState(false);
 
   // Resolve current gestational week.
   const week = baby
@@ -145,14 +186,24 @@ export function FetusWeekCard() {
     ? trimesterFor({ lmp: baby.lastMenstrualPeriod, dueDate: baby.dueDate })
     : 1;
 
-  // Probe whether the sprite sheet exists — falls back gracefully.
+  // Crop the current week's illustration off the master grid.
   useEffect(() => {
     if (typeof window === "undefined") return;
-    const img = new window.Image();
-    img.onload = () => setImageOk(true);
-    img.onerror = () => setImageOk(false);
-    img.src = "/fetus/grid.png";
-  }, []);
+    let cancelled = false;
+    setCroppedUrl(null);
+    cropWeek(clampedWeek)
+      .then((url) => {
+        if (cancelled) return;
+        if (url) setCroppedUrl(url);
+        else setImageFailed(true);
+      })
+      .catch(() => {
+        if (!cancelled) setImageFailed(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [clampedWeek]);
 
   // Load (or fetch) the daily message.
   useEffect(() => {
@@ -295,20 +346,22 @@ export function FetusWeekCard() {
         </svg>
       </div>
 
-      {/* Fetus illustration */}
+      {/* Fetus illustration — cropped client-side via canvas */}
       <div className="mt-2 flex items-center justify-center">
-        {imageOk ? (
-          <div
-            className="aspect-square w-44 sm:w-52"
-            style={spriteStyle(clampedWeek)}
-            role="img"
-            aria-label={`Fetus at week ${clampedWeek}`}
+        {croppedUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={croppedUrl}
+            alt={`Fetus at week ${clampedWeek}`}
+            className="h-44 w-auto object-contain sm:h-52"
           />
-        ) : (
-          // Fallback if /public/fetus/grid.png isn't deployed yet
+        ) : imageFailed ? (
           <div className="flex h-44 w-44 items-center justify-center rounded-full bg-lilac-100 sm:h-52 sm:w-52">
             <Heart size={56} className="text-lilac-300" fill="currentColor" />
           </div>
+        ) : (
+          // Loading state while canvas is cropping
+          <div className="h-44 w-44 animate-pulse rounded-2xl bg-lilac-50 sm:h-52 sm:w-52" />
         )}
       </div>
     </section>
