@@ -24,25 +24,30 @@ export const PRICING = {
 };
 
 export const FREE_FEATURES = [
-  "Basic calorie tracking",
-  "Food logging (up to 5 Snap & Scans/day)",
-  "Daily nutrient overview",
-  "7-day history",
+  "Track 1 baby or pregnancy",
+  "Snap & Scan food logging (5/day)",
+  "Full nutrient dashboard — 15 nutrients vs WHO/IOM targets",
+  "Pregnancy mode with trimester targets & food safety warnings",
+  "Growth tracking with WHO percentile curves",
+  "Unlimited history",
 ];
 
 export const PLUS_FEATURES = [
   "Everything in Free",
-  "AI nutrition chat — up to 10 messages/day",
+  "Unlimited Snap & Scan food logging",
+  "Up to 4 profiles (twins, siblings, pregnancy + baby)",
+  "AI nutrition chat — 10 messages/day",
   "AI medical image analysis (lab reports, growth charts, rashes)",
-  "Daily AI nutrition summaries",
-  "All nutrients customization",
-  "Detailed weekly reports",
+  "Daily AI nutrition summary on your dashboard",
 ];
 
 export const PRO_FEATURES = [
   "Everything in Plus",
   "Unlimited AI nutrition chat",
-  "Unlimited AI doctor video consultations (symptom analysis)",
+  "AI symptom video consultations (Gemini Pro)",
+  "Personalized meal & recipe suggestions",
+  "Smart reminders for meals, naps & milestones",
+  "Unlimited profiles",
   "Priority support",
 ];
 
