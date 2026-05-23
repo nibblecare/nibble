@@ -21,6 +21,7 @@ import { useEffect, useState } from "react";
 import { RefreshCw, Heart } from "lucide-react";
 import { useUser, useActiveBaby, useFoods } from "@/lib/hooks";
 import { gestationalWeeks, trimesterFor } from "@/lib/utils";
+import { getRecentUserMessage } from "@/lib/ai-chat-store";
 
 // ────────────────────────────────────────────────────────────────
 // Sprite-sheet constants
@@ -216,52 +217,62 @@ export function FetusWeekCard() {
     }
 
     setLoading(true);
-    // Gather a tiny bit of context: last 6 distinct food names.
-    const seen = new Set<string>();
-    const recentFoods: string[] = [];
-    for (const f of foods.slice(-20).reverse()) {
-      if (seen.has(f.name)) continue;
-      seen.add(f.name);
-      recentFoods.push(f.name);
-      if (recentFoods.length >= 6) break;
-    }
-
-    fetch("/api/ai/fetus-message", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        week: clampedWeek,
-        trimester,
-        motherFirstName: user.displayName?.split(" ")[0],
-        recentFoods,
-        dueDate: baby.dueDate ?? null,
-      }),
-    })
-      .then(async (r) => {
-        const j = (await r.json()) as { ok: boolean; message?: string };
-        if (j.ok && j.message) {
-          setMessage(j.message);
-          const next = readCache();
-          next[key] = {
-            message: j.message,
-            week: clampedWeek,
-            generatedAt: new Date().toISOString(),
-          };
-          writeCache(next);
-        } else {
-          setMessage(fallbackFor(clampedWeek));
-        }
-      })
+    fetchAndStore(key)
       .catch(() => setMessage(fallbackFor(clampedWeek)))
       .finally(() => setLoading(false));
+
+    async function fetchAndStore(cacheKey: string) {
+      // Last 6 distinct food names.
+      const seen = new Set<string>();
+      const recentFoods: string[] = [];
+      for (const f of foods.slice(-20).reverse()) {
+        if (seen.has(f.name)) continue;
+        seen.add(f.name);
+        recentFoods.push(f.name);
+        if (recentFoods.length >= 6) break;
+      }
+
+      // Most recent user message in the AI chat (any thread, last 48h).
+      // This lets the baby "respond" to mom's worries:
+      //   "Yesterday you asked about iron — I'm using it 💪"
+      const recent = await getRecentUserMessage().catch(() => null);
+      const lastUserChatMessage = recent?.content?.slice(0, 240) ?? null;
+
+      const r = await fetch("/api/ai/fetus-message", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          week: clampedWeek,
+          trimester,
+          motherFirstName: user!.displayName?.split(" ")[0],
+          recentFoods,
+          lastUserChatMessage,
+          dueDate: baby!.dueDate ?? null,
+        }),
+      });
+      const j = (await r.json()) as { ok: boolean; message?: string };
+      if (!j.ok || !j.message) {
+        setMessage(fallbackFor(clampedWeek));
+        return;
+      }
+      setMessage(j.message);
+      const next = readCache();
+      next[cacheKey] = {
+        message: j.message,
+        week: clampedWeek,
+        generatedAt: new Date().toISOString(),
+      };
+      writeCache(next);
+    }
   }, [baby, user, clampedWeek, trimester, foods]);
 
   async function refresh() {
-    if (!baby || loading) return;
+    if (!baby || !user || loading) return;
     setLoading(true);
     // Invalidate cache and re-fetch.
     const cache = readCache();
-    delete cache[todayKey(baby.id, clampedWeek)];
+    const key = todayKey(baby.id, clampedWeek);
+    delete cache[key];
     writeCache(cache);
 
     try {
@@ -273,14 +284,19 @@ export function FetusWeekCard() {
         recentFoods.push(f.name);
         if (recentFoods.length >= 6) break;
       }
+
+      const recent = await getRecentUserMessage().catch(() => null);
+      const lastUserChatMessage = recent?.content?.slice(0, 240) ?? null;
+
       const r = await fetch("/api/ai/fetus-message", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           week: clampedWeek,
           trimester,
-          motherFirstName: user?.displayName?.split(" ")[0],
+          motherFirstName: user.displayName?.split(" ")[0],
           recentFoods,
+          lastUserChatMessage,
           dueDate: baby.dueDate ?? null,
         }),
       });
@@ -288,7 +304,7 @@ export function FetusWeekCard() {
       if (j.ok && j.message) {
         setMessage(j.message);
         const next = readCache();
-        next[todayKey(baby.id, clampedWeek)] = {
+        next[key] = {
           message: j.message,
           week: clampedWeek,
           generatedAt: new Date().toISOString(),

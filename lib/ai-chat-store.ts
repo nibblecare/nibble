@@ -222,6 +222,32 @@ export async function getThreadMessages(
   }
 }
 
+/**
+ * Return the most recent user-authored message across ALL threads,
+ * within the optional time window. Used by surfaces outside the chat
+ * page (e.g. the fetus card) to reference what mom recently asked.
+ *
+ * @param windowMs lookback in milliseconds; default 48 hours
+ */
+export async function getRecentUserMessage(
+  windowMs = 48 * 60 * 60 * 1000,
+): Promise<ChatMessage | null> {
+  if (!isClient()) return null;
+  try {
+    const cutoff = Date.now() - windowMs;
+    const all = await tx<ChatMessage[]>(MESSAGES_STORE, "readonly", (t) => {
+      return req(t.objectStore(MESSAGES_STORE).getAll());
+    });
+    // Newest first; only user messages; only inside the window
+    const filtered = all
+      .filter((m) => m.role === "user" && m.createdAt >= cutoff)
+      .sort((a, b) => b.createdAt - a.createdAt);
+    return filtered[0] ?? null;
+  } catch {
+    return null;
+  }
+}
+
 // ===== Pub-sub for live updates =====
 
 function notify() {
