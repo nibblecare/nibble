@@ -22,6 +22,7 @@ import { RefreshCw, Heart } from "lucide-react";
 import { useUser, useActiveBaby, useFoods } from "@/lib/hooks";
 import { gestationalWeeks, trimesterFor } from "@/lib/utils";
 import { getRecentUserMessage } from "@/lib/ai-chat-store";
+import { listSonograms, type SonogramRow } from "@/lib/sonogram";
 
 // ────────────────────────────────────────────────────────────────
 // Sprite-sheet constants
@@ -134,10 +135,18 @@ function writeCache(c: Record<string, CacheEntry>) {
   localStorage.setItem(CACHE_KEY, JSON.stringify(c));
 }
 
-function todayKey(babyId: string, week: number): string {
+/**
+ * Cache key.
+ *
+ * Includes a `fingerprint` so that high-emotion context changes — like
+ * mom uploading a new sonogram — immediately bust the cache, even
+ * mid-day. Without this, a fresh upload wouldn't be reflected on the
+ * card until tomorrow.
+ */
+function todayKey(babyId: string, week: number, fingerprint: string): string {
   const tz = new Date().getTimezoneOffset() * 60000;
   const date = new Date(Date.now() - tz).toISOString().split("T")[0];
-  return `${babyId}|${week}|${date}`;
+  return `${babyId}|${week}|${date}|${fingerprint}`;
 }
 
 // Static fallback messages keyed by trimester — used while AI is loading
@@ -209,73 +218,91 @@ export function FetusWeekCard() {
   // Load (or fetch) the daily message.
   useEffect(() => {
     if (!baby || !user) return;
-    const key = todayKey(baby.id, clampedWeek);
-    const cache = readCache();
-    if (cache[key]?.message) {
-      setMessage(cache[key].message);
-      return;
-    }
+    let cancelled = false;
 
-    setLoading(true);
-    fetchAndStore(key)
-      .catch(() => setMessage(fallbackFor(clampedWeek)))
-      .finally(() => setLoading(false));
+    (async () => {
+      // Resolve the latest sonogram FIRST so it can both shape the
+      // payload and fingerprint the cache key.
+      const sonos = await listSonograms(baby.id).catch(() => [] as SonogramRow[]);
+      const latest = sonos[0];
+      const sonoContext = sonogramContext(latest);
+      const fingerprint = latest?.id ?? "no-sono";
+      const key = todayKey(baby.id, clampedWeek, fingerprint);
 
-    async function fetchAndStore(cacheKey: string) {
-      // Last 6 distinct food names.
-      const seen = new Set<string>();
-      const recentFoods: string[] = [];
-      for (const f of foods.slice(-20).reverse()) {
-        if (seen.has(f.name)) continue;
-        seen.add(f.name);
-        recentFoods.push(f.name);
-        if (recentFoods.length >= 6) break;
-      }
-
-      // Most recent user message in the AI chat (any thread, last 48h).
-      // This lets the baby "respond" to mom's worries:
-      //   "Yesterday you asked about iron — I'm using it 💪"
-      const recent = await getRecentUserMessage().catch(() => null);
-      const lastUserChatMessage = recent?.content?.slice(0, 240) ?? null;
-
-      const r = await fetch("/api/ai/fetus-message", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          week: clampedWeek,
-          trimester,
-          motherFirstName: user!.displayName?.split(" ")[0],
-          recentFoods,
-          lastUserChatMessage,
-          dueDate: baby!.dueDate ?? null,
-        }),
-      });
-      const j = (await r.json()) as { ok: boolean; message?: string };
-      if (!j.ok || !j.message) {
-        setMessage(fallbackFor(clampedWeek));
+      const cache = readCache();
+      if (cache[key]?.message) {
+        if (!cancelled) setMessage(cache[key].message);
         return;
       }
-      setMessage(j.message);
-      const next = readCache();
-      next[cacheKey] = {
-        message: j.message,
-        week: clampedWeek,
-        generatedAt: new Date().toISOString(),
-      };
-      writeCache(next);
-    }
+
+      if (!cancelled) setLoading(true);
+      try {
+        const seen = new Set<string>();
+        const recentFoods: string[] = [];
+        for (const f of foods.slice(-20).reverse()) {
+          if (seen.has(f.name)) continue;
+          seen.add(f.name);
+          recentFoods.push(f.name);
+          if (recentFoods.length >= 6) break;
+        }
+        const recent = await getRecentUserMessage().catch(() => null);
+        const lastUserChatMessage = recent?.content?.slice(0, 240) ?? null;
+
+        const r = await fetch("/api/ai/fetus-message", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            week: clampedWeek,
+            trimester,
+            motherFirstName: user.displayName?.split(" ")[0],
+            recentFoods,
+            lastUserChatMessage,
+            recentSonogram: sonoContext,
+            dueDate: baby.dueDate ?? null,
+          }),
+        });
+        const j = (await r.json()) as { ok: boolean; message?: string };
+        if (cancelled) return;
+        if (!j.ok || !j.message) {
+          setMessage(fallbackFor(clampedWeek));
+          return;
+        }
+        setMessage(j.message);
+        const next = readCache();
+        next[key] = {
+          message: j.message,
+          week: clampedWeek,
+          generatedAt: new Date().toISOString(),
+        };
+        writeCache(next);
+      } catch {
+        if (!cancelled) setMessage(fallbackFor(clampedWeek));
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
   }, [baby, user, clampedWeek, trimester, foods]);
 
   async function refresh() {
     if (!baby || !user || loading) return;
     setLoading(true);
-    // Invalidate cache and re-fetch.
-    const cache = readCache();
-    const key = todayKey(baby.id, clampedWeek);
-    delete cache[key];
-    writeCache(cache);
 
     try {
+      const sonos = await listSonograms(baby.id).catch(() => [] as SonogramRow[]);
+      const latest = sonos[0];
+      const sonoContext = sonogramContext(latest);
+      const fingerprint = latest?.id ?? "no-sono";
+      const key = todayKey(baby.id, clampedWeek, fingerprint);
+
+      // Invalidate this key so we always hit the API on manual refresh.
+      const cache = readCache();
+      delete cache[key];
+      writeCache(cache);
+
       const seen = new Set<string>();
       const recentFoods: string[] = [];
       for (const f of foods.slice(-20).reverse()) {
@@ -297,6 +324,7 @@ export function FetusWeekCard() {
           motherFirstName: user.displayName?.split(" ")[0],
           recentFoods,
           lastUserChatMessage,
+          recentSonogram: sonoContext,
           dueDate: baby.dueDate ?? null,
         }),
       });
@@ -316,6 +344,26 @@ export function FetusWeekCard() {
     } finally {
       setLoading(false);
     }
+  }
+
+  // Helper: shape a SonogramRow into the slim payload the API expects.
+  // Returns null if the row is missing or older than 14 days (post-window
+  // sonograms shouldn't be referenced as "I saw you").
+  function sonogramContext(row: SonogramRow | undefined) {
+    if (!row) return null;
+    const refDate = row.captured_at
+      ? new Date(row.captured_at).getTime()
+      : new Date(row.created_at).getTime();
+    const daysAgo = Math.max(
+      0,
+      Math.floor((Date.now() - refDate) / (24 * 60 * 60 * 1000)),
+    );
+    if (daysAgo > 14) return null;
+    return {
+      daysAgo,
+      gaWeeks: row.ga_weeks ?? null,
+      summary: row.ai_summary ?? null,
+    };
   }
 
   if (!baby) return null;

@@ -33,7 +33,12 @@ Tone: tender, hopeful, a little playful, never saccharine, never clinical. Sound
 Length: 1-3 sentences. Maximum 35 words.
 
 Content priorities (pick ONE per message, vary across calls):
-  • If the user provides "Last thing mom asked Nibble" → this is the HIGHEST priority. Respond to mom's worry in character. Examples:
+  • If the user provides a recent ultrasound (within the last few days) → this is the HIGHEST priority. Mom just got a peek at you — react with joy in your voice. Examples:
+      sonogram today → "Did you see me waving today? I saw you too, in a way."
+      sonogram yesterday at GA 22w → "I loved seeing you at the scan yesterday. I'm getting so much bigger 💗"
+      sonogram 5 days ago with AI summary mentioning steady growth → "The doctor said I'm growing well — I'm trying my best in here."
+    Reframe what the radiologist measured as something the baby noticed about being seen. Never repeat numbers (BPD, HC, etc.) — that's clinical, you're a baby.
+  • If the user provides "Last thing mom asked Nibble" → this is the SECOND highest priority. Respond to mom's worry in character. Examples:
       mom asked "am I getting enough iron?" → "All this iron you're giving me is making my blood strong, mama 💪"
       mom asked "is it normal to feel tired?" → "I'm working hard in here, no wonder you're tired. Rest — I'm safe."
       mom asked "what should I eat for dinner?" → "Something with leafy greens? I need that folate to keep growing."
@@ -81,6 +86,12 @@ export async function POST(req: Request) {
     recentFoods?: string[];
     lastUserChatMessage?: string | null;
     dueDate?: string | null;
+    /** Most recent sonogram in the last ~14 days, if any. */
+    recentSonogram?: {
+      daysAgo: number;
+      gaWeeks?: number | null;
+      summary?: string | null;
+    } | null;
   };
   let body: Body;
   try {
@@ -105,6 +116,22 @@ export async function POST(req: Request) {
   if (lastChat) {
     contextLines.push(
       `Last thing mom asked Nibble: "${lastChat}". Optionally reassure her about this — don't repeat the question.`,
+    );
+  }
+  const sono = body.recentSonogram;
+  if (sono && typeof sono.daysAgo === "number" && sono.daysAgo <= 14) {
+    const when =
+      sono.daysAgo === 0
+        ? "today"
+        : sono.daysAgo === 1
+          ? "yesterday"
+          : `${sono.daysAgo} days ago`;
+    contextLines.push(
+      `Mom uploaded a new ultrasound ${when}${sono.gaWeeks ? ` at GA ${sono.gaWeeks}w` : ""}.${
+        sono.summary
+          ? ` The AI summary of that scan was: "${sono.summary.slice(0, 280)}". You can reference what was seen, in YOUR voice as the baby (not the radiologist's voice).`
+          : ""
+      } This is a HIGH-EMOTION moment — prioritize warmth.`,
     );
   }
   contextLines.push(
