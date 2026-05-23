@@ -395,9 +395,7 @@ function ChatInterface() {
         body: JSON.stringify({ messages: history, context }),
       });
       if (res.status === 503) {
-        setError(
-          "AI isn't configured. Add NIBBLE_DEEPSEEK_API_KEY and NIBBLE_GOOGLE_API_KEY to .env.local.",
-        );
+        setError("AI is temporarily unavailable. Please try again in a moment.");
         setLoading(false);
         return;
       }

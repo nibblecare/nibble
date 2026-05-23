@@ -44,7 +44,7 @@ export const PLUS_FEATURES = [
 
 export const PRO_FEATURES = [
   "Everything in Plus",
-  "AI symptom video consultations (Gemini Pro)",
+  "AI symptom video consultations",
   "Personalized meal & recipe suggestions",
   "Smart reminders for meals, naps & milestones",
   "Unlimited profiles",

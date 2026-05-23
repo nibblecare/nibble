@@ -71,7 +71,7 @@ function Body() {
           label="Data sources"
           onClick={() =>
             alert(
-              "Nibble uses:\n• WHO Complementary Feeding Guidelines (2023)\n• WHO/FAO Joint Expert Consultation on Vitamins & Minerals\n• USDA FoodData Central\n• Curated baby food database (hand-picked entries)\n• Gemini 2.5 Flash for food identification (Snap & Scan)\n• DeepSeek V4 for AI-estimated nutrition + chat\n• Gemini 2.5 Pro for symptom video consultations",
+              "Nibble uses:\n• WHO Complementary Feeding Guidelines (2023)\n• WHO/FAO Joint Expert Consultation on Vitamins & Minerals\n• WHO/IOM Pregnancy Nutrition Reference Intakes\n• USDA FoodData Central\n• Curated baby & pregnancy food database (hand-picked entries)\n• Best-in-class AI for food identification, nutrition estimation, chat, and image/video analysis",
             )
           }
         />
