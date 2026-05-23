@@ -493,7 +493,7 @@ function BabyDetails({
           value={birthdate}
           onChange={(e) => setBirthdate(e.target.value)}
           max={new Date().toISOString().split("T")[0]}
-          className="w-full rounded-xl border border-stone-200 bg-cream-50 px-4 py-3 text-stone-900 focus:border-peach-300 focus:outline-none focus:ring-2 focus:ring-peach-200"
+          className="block w-full appearance-none rounded-xl border border-stone-200 bg-cream-50 px-4 py-3 text-left text-stone-900 focus:border-peach-300 focus:outline-none focus:ring-2 focus:ring-peach-200 [&::-webkit-date-and-time-value]:text-left [&::-webkit-date-and-time-value]:m-0"
         />
         {range && (
           <p className="mt-1 text-xs text-mint-500">
@@ -597,7 +597,7 @@ function PregnancyDetails({
               d.setMonth(d.getMonth() + 10);
               return d.toISOString().split("T")[0];
             })()}
-            className="w-full rounded-xl border border-stone-200 bg-cream-50 px-4 py-3 text-stone-900 focus:border-lilac-300 focus:outline-none focus:ring-2 focus:ring-lilac-200"
+            className="block w-full appearance-none rounded-xl border border-stone-200 bg-cream-50 px-4 py-3 text-left text-stone-900 focus:border-lilac-300 focus:outline-none focus:ring-2 focus:ring-lilac-200 [&::-webkit-date-and-time-value]:text-left [&::-webkit-date-and-time-value]:m-0"
           />
           {gestLabel && (
             <p className="mt-1 flex items-center gap-1.5 text-xs text-lilac-500">
@@ -630,7 +630,7 @@ function PregnancyDetails({
               d.setMonth(d.getMonth() - 10);
               return d.toISOString().split("T")[0];
             })()}
-            className="w-full rounded-xl border border-stone-200 bg-cream-50 px-4 py-3 text-stone-900 focus:border-lilac-300 focus:outline-none focus:ring-2 focus:ring-lilac-200"
+            className="block w-full appearance-none rounded-xl border border-stone-200 bg-cream-50 px-4 py-3 text-left text-stone-900 focus:border-lilac-300 focus:outline-none focus:ring-2 focus:ring-lilac-200 [&::-webkit-date-and-time-value]:text-left [&::-webkit-date-and-time-value]:m-0"
           />
           {gestLabel && (
             <p className="mt-1 flex items-center gap-1.5 text-xs text-lilac-500">
