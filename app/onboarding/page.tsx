@@ -34,7 +34,7 @@ type Mode = "baby" | "pregnancy";
 export default function OnboardingPage() {
   const router = useRouter();
   const [step, setStep] = useState<Step>(0);
-  const [mode, setMode] = useState<Mode>("baby");
+  const [mode, setMode] = useState<Mode>("pregnancy");
 
   // Baby fields
   const [babyName, setBabyName] = useState("");
@@ -292,7 +292,7 @@ function ModeSelection({
 }) {
   return (
     <div className="text-center">
-      <div className="mx-auto mb-6">
+      <div className="mb-6 flex justify-center">
         <Logo size={88} priority />
       </div>
       <h2 className="font-display text-2xl font-semibold text-stone-900">
