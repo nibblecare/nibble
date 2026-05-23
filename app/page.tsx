@@ -129,9 +129,11 @@ export default function LandingPage() {
               The 9 months that shape a lifetime
             </h2>
             <p className="mx-auto mt-3 max-w-2xl text-lg text-stone-600">
-              Pregnancy isn&apos;t a time to eat &quot;a little better.&quot;
-              Specific nutrients build specific parts of your baby — and the
-              window to get them right doesn&apos;t come back.
+              Pregnancy isn&apos;t about eating &quot;a little better.&quot;
+              Specific nutrients build specific parts of your baby&apos;s
+              brain and body — and the science is now clear that
+              shortfalls in these months track into childhood IQ, attention,
+              and lifelong health outcomes.
             </p>
           </div>
 
@@ -141,40 +143,72 @@ export default function LandingPage() {
               tint="bg-lilac-100 text-lilac-500"
               nutrient="Folate"
               target="600 mcg/day"
-              what="Builds the neural tube in the first 6 weeks. Most women don't know they're pregnant yet."
+              what="Builds the neural tube in the first 6 weeks — often before a positive test."
+              evidence="CDC: adequate folate prevents up to 70% of neural-tube birth defects (spina bifida, anencephaly). Window closes by week 6."
             />
             <StakeCard
               icon={<Heart className="h-6 w-6" />}
               tint="bg-peach-100 text-peach-600"
               nutrient="Iron"
               target="27 mg/day"
-              what="Carries oxygen to the baby's brain. Demand doubles in pregnancy — deficiency is the #1 prenatal issue."
+              what="Carries oxygen to the growing brain. Pregnancy doubles demand."
+              evidence="WHO: maternal iron-deficiency anemia is linked to lower infant cognitive scores and a higher risk of preterm birth — and affects ~40% of pregnancies globally."
             />
             <StakeCard
               icon={<Sparkles className="h-6 w-6" />}
               tint="bg-mint-100 text-mint-500"
               nutrient="DHA (Omega-3)"
               target="200+ mg/day"
-              what="60% of the baby's brain is fat. DHA is the structural building block — most pregnancy diets are short."
+              what="60% of your baby's brain is fat. DHA is the structural building block."
+              evidence="Cohort studies link higher maternal DHA to better infant visual processing, attention, and verbal IQ measured at age 4."
             />
             <StakeCard
               icon={<Shield className="h-6 w-6" />}
               tint="bg-sky-100 text-sky-500"
               nutrient="Choline"
               target="450 mg/day"
-              what="Critical for memory and brain wiring. Missing from most prenatal vitamins. 90% of pregnant women don't hit target."
+              what="Critical for memory and brain wiring. Missing from most prenatal vitamins."
+              evidence="Cornell research (Caudill et al.): higher maternal choline correlates with better attention and memory in offspring — yet ~90% of pregnant women miss the target."
             />
           </div>
 
-          <div className="mt-10 rounded-3xl bg-cream-50 p-6 text-center ring-1 ring-stone-200 sm:p-8">
-            <p className="font-display text-xl font-semibold text-stone-900">
+          {/* WHO iodine callout — strongest single statistic available */}
+          <div className="mt-6 rounded-3xl bg-gradient-to-r from-lilac-50 via-cream-50 to-peach-50 p-6 ring-1 ring-lilac-200">
+            <p className="text-xs font-semibold uppercase tracking-wider text-lilac-600">
+              The one most women miss entirely
+            </p>
+            <p className="mt-2 font-display text-xl font-semibold text-stone-900 sm:text-2xl">
+              Iodine — 220 mcg/day
+            </p>
+            <p className="mt-1 text-sm text-stone-700">
+              Iodine deficiency is, in the WHO&apos;s own words,{" "}
+              <span className="font-semibold text-lilac-600">
+                &quot;the world&apos;s leading preventable cause of intellectual
+                disability.&quot;
+              </span>{" "}
+              Roughly half of US prenatal vitamins still don&apos;t include it
+              at adequate doses. Most women never check.
+            </p>
+          </div>
+
+          <div className="mt-8 rounded-3xl bg-cream-50 p-6 text-center ring-1 ring-stone-200 sm:p-8">
+            <p className="font-display text-xl font-semibold text-stone-900 sm:text-2xl">
               You can&apos;t change biology. But you can know where you stand.
             </p>
-            <p className="mx-auto mt-2 max-w-2xl text-sm text-stone-600">
-              Nibble does the nutrient math for you — every meal, every day,
-              against WHO &amp; IOM pregnancy targets. No more wondering.
-              No more guessing. Just clarity.
+            <p className="mx-auto mt-3 max-w-2xl text-sm text-stone-600 sm:text-base">
+              The first 1,000 days — from conception to your child&apos;s 2nd
+              birthday — set the cognitive trajectory of a lifetime. Diet
+              alone almost never hits all the pregnancy targets. Nibble does
+              the nutrient math for you, every meal, against WHO &amp; IOM
+              guidelines. So the gaps you can&apos;t see don&apos;t become
+              gaps you can&apos;t close.
             </p>
+            <Link
+              href="/signup"
+              className="mt-5 inline-flex items-center justify-center rounded-full bg-peach-500 px-6 py-3 font-semibold text-white shadow-md transition hover:bg-peach-600 hover:shadow-lg"
+            >
+              Start tracking — free
+            </Link>
           </div>
         </div>
       </section>
@@ -376,12 +410,14 @@ function StakeCard({
   nutrient,
   target,
   what,
+  evidence,
 }: {
   icon: React.ReactNode;
   tint: string;
   nutrient: string;
   target: string;
   what: string;
+  evidence?: string;
 }) {
   return (
     <div className="rounded-3xl bg-cream-50 p-6 ring-1 ring-stone-200">
@@ -401,6 +437,12 @@ function StakeCard({
         </div>
       </div>
       <p className="text-sm leading-relaxed text-stone-700">{what}</p>
+      {evidence && (
+        <p className="mt-3 border-t border-stone-200 pt-3 text-xs leading-relaxed text-stone-600">
+          <span className="font-semibold text-stone-700">The evidence:</span>{" "}
+          {evidence}
+        </p>
+      )}
     </div>
   );
 }
