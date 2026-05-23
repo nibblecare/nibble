@@ -7,6 +7,8 @@ import { ProfileSwitcher } from "@/components/ProfileSwitcher";
 import { useUser, useActiveBaby, useGrowthEntries } from "@/lib/hooks";
 import { addGrowthEntry, deleteGrowthEntry } from "@/lib/storage";
 import { generateId, ageInMonths } from "@/lib/utils";
+import { hasPregnancyData } from "@/lib/types";
+import { SonogramAlbum } from "@/components/SonogramAlbum";
 
 export default function GrowthPage() {
   return (
@@ -23,6 +25,12 @@ function GrowthContent() {
   const [adding, setAdding] = useState(false);
 
   if (!user || !baby) return null;
+
+  // Pregnancy mode: sonogram album takes over the page.
+  if (hasPregnancyData(baby)) {
+    return <SonogramAlbum baby={baby} />;
+  }
+
   const months = ageInMonths(baby.birthdate);
 
   // Latest values
