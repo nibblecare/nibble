@@ -3,7 +3,7 @@ import {
   createServerSupabase,
   createServiceRoleSupabase,
 } from "@/lib/supabase/server";
-import { PLUS_DAILY_CHAT_LIMIT, type PlanType } from "@/lib/types";
+import { FREE_DAILY_CHAT_LIMIT, type PlanType } from "@/lib/types";
 
 /**
  * Unified chat endpoint with attachment routing:
@@ -14,9 +14,9 @@ import { PLUS_DAILY_CHAT_LIMIT, type PlanType } from "@/lib/types";
  * All three return a `text/plain` stream so the client uses one read loop.
  *
  * Tier gating (enforced server-side):
- *   - free:  no access (must upgrade)
- *   - plus:  text + image, max 10 messages/day (counted by ai_chat_usage)
- *   - pro:   unlimited text + image + video
+ *   - free:  text only, max 10 messages/day (counted by ai_chat_usage)
+ *   - plus:  text + image, unlimited
+ *   - pro:   text + image + video, unlimited
  */
 
 const DEEPSEEK_MODEL = "deepseek-v4-flash";
@@ -166,22 +166,21 @@ export async function POST(req: NextRequest) {
     // Treat any failure as free/anonymous.
   }
 
-  if (tier === "free") {
-    return jsonError("upgrade_required", 402);
-  }
-
   // 2. Route by the most recent user attachment.
   const lastUser = [...body.messages].reverse().find((m) => m.role === "user");
   const attachment = lastUser?.attachment;
 
+  // Medical image analysis is Plus+ only.
+  if (attachment?.type === "image" && tier === "free") {
+    return jsonError("image_requires_plus", 402);
+  }
   // Video consultation is Pro-only.
   if (attachment?.type === "video" && tier !== "pro") {
     return jsonError("video_requires_pro", 402);
   }
 
-  // 3. Plus: enforce daily message limit (text + image both count).
-  //    Pro: unlimited.
-  if (tier === "plus" && userId) {
+  // 3. Free: enforce daily text-chat cap. Plus + Pro: unlimited.
+  if (tier === "free" && userId) {
     const admin = createServiceRoleSupabase();
     const { data: newCount, error } = await admin.rpc(
       "increment_ai_chat_usage",
@@ -189,7 +188,7 @@ export async function POST(req: NextRequest) {
     );
     if (error) {
       console.error("[ai-chat] usage increment failed", error);
-    } else if (typeof newCount === "number" && newCount > PLUS_DAILY_CHAT_LIMIT) {
+    } else if (typeof newCount === "number" && newCount > FREE_DAILY_CHAT_LIMIT) {
       return jsonError("daily_limit_reached", 429);
     }
   }

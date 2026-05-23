@@ -18,7 +18,6 @@ import {
   AlertTriangle,
 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
-import { ProGate } from "@/components/ProGate";
 import { Paywall } from "@/components/Paywall";
 import { ProfileSwitcher } from "@/components/ProfileSwitcher";
 import { useUser, useActiveBaby, useFoods, useGrowthEntries } from "@/lib/hooks";
@@ -57,24 +56,10 @@ export default function AIChatPage() {
 
 function AIChatRoute() {
   const user = useUser();
-  // Free users see the Plus paywall in the normal padded layout
-  if (user && user.planType === "free") {
-    return (
-      <AppShell>
-        <ProGate
-          requiredTier="plus"
-          title="AI Assistant is a Plus feature"
-          description="Personalized nutrition chat and medical image analysis, with Pro adding unlimited video symptom consultations."
-          reason="Unlock the AI assistant — chat about nutrition or get medical report analysis."
-        >
-          {/* unreachable — ProGate renders the paywall card for free users */}
-          <></>
-        </ProGate>
-      </AppShell>
-    );
-  }
-  // Plus + Pro users get the full-bleed chat (server enforces tier-specific
-  // limits: Plus = 10 msgs/day text+image, Pro = unlimited including video).
+  // All tiers see the chat. Free gets 10 text messages/day; Plus and Pro
+  // are unlimited. Image attachments need Plus+; video needs Pro. Tier
+  // gating is enforced server-side in /api/ai/chat.
+  void user;
   return (
     <AppShell fullBleed>
       <ChatInterface />

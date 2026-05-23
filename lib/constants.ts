@@ -29,21 +29,21 @@ export const FREE_FEATURES = [
   "Full nutrient dashboard — 15 nutrients vs WHO/IOM targets",
   "Pregnancy mode with trimester targets & food safety warnings",
   "Growth tracking with WHO percentile curves",
+  "AI nutrition chat — 10 messages/day",
   "Unlimited history",
 ];
 
 export const PLUS_FEATURES = [
   "Everything in Free",
+  "Unlimited AI nutrition chat",
   "Unlimited Snap & Scan food logging",
   "Up to 4 profiles (twins, siblings, pregnancy + baby)",
-  "AI nutrition chat — 10 messages/day",
   "AI medical image analysis (lab reports, growth charts, rashes)",
   "Daily AI nutrition summary on your dashboard",
 ];
 
 export const PRO_FEATURES = [
   "Everything in Plus",
-  "Unlimited AI nutrition chat",
   "AI symptom video consultations (Gemini Pro)",
   "Personalized meal & recipe suggestions",
   "Smart reminders for meals, naps & milestones",

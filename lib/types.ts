@@ -1,7 +1,13 @@
 export type PlanType = "free" | "plus" | "pro";
 
-/** Daily AI chat message limit for Plus tier. Pro is unlimited. */
-export const PLUS_DAILY_CHAT_LIMIT = 10;
+/** Free users get a taste of AI chat before hitting the upgrade nudge. */
+export const FREE_DAILY_CHAT_LIMIT = 10;
+/**
+ * Legacy export kept so existing imports compile. Plus + Pro are both
+ * unlimited now — branch on tier directly in new code instead of comparing
+ * a usage count to this constant.
+ */
+export const PLUS_DAILY_CHAT_LIMIT = Infinity;
 
 /** Tier ordering for "is tier X allowed where Y is required" checks. */
 export const TIER_RANK: Record<PlanType, number> = {
