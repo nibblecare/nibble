@@ -11,5 +11,11 @@
         { "key": "Cache-Control", "value": "no-store" }
       ]
     }
+  ],
+  "crons": [
+    {
+      "path": "/api/cron/pregnancy-daily-check",
+      "schedule": "0 0 * * *"
+    }
   ]
 }

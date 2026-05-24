@@ -32,4 +32,10 @@ export type NibbleEvent =
   | "pregnancy_transitioned_to_baby"
   | "food_logged"
   | "ai_message_sent"
-  | "ai_paywall_seen";
+  | "ai_paywall_seen"
+  | "notification_prompt_shown"
+  | "notification_opt_in_started"
+  | "notification_opt_in_success"
+  | "notification_opt_in_failed"
+  | "notification_opt_in_skipped"
+  | "affiliate_click";

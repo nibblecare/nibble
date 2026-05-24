@@ -1,0 +1,32 @@
+[
+  {
+    "id": "hktv-folate-asparagus",
+    "name": "Fresh Asparagus Bundle 250g",
+    "image": "https://images.unsplash.com/photo-1515686976ce-3f53e2c46e15?w=400&q=80",
+    "price": 38.0,
+    "currency": "HKD",
+    "nutrientHighlight": "~150mcg folate / 100g",
+    "productUrl": "https://www.hktvmall.com/hktv/zh/search?keyword=asparagus",
+    "tag": "folate"
+  },
+  {
+    "id": "hktv-folate-avocado",
+    "name": "Hass Avocado (each)",
+    "image": "https://images.unsplash.com/photo-1601039641847-7857b994d704?w=400&q=80",
+    "price": 18.0,
+    "currency": "HKD",
+    "nutrientHighlight": "~80mcg folate / avocado",
+    "productUrl": "https://www.hktvmall.com/hktv/zh/search?keyword=avocado",
+    "tag": "folate"
+  },
+  {
+    "id": "hktv-folate-chickpeas",
+    "name": "Organic Chickpeas Canned 400g",
+    "image": "https://images.unsplash.com/photo-1564136770942-4d11ad9e9b62?w=400&q=80",
+    "price": 24.0,
+    "currency": "HKD",
+    "nutrientHighlight": "~170mcg folate / cup",
+    "productUrl": "https://www.hktvmall.com/hktv/zh/search?keyword=chickpeas",
+    "tag": "folate"
+  }
+]

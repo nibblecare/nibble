@@ -10,6 +10,7 @@ import { PhotoInput, type PhotoInputHandle } from "@/components/PhotoPicker";
 import { SearchSheet } from "@/components/SearchSheet";
 import { DailySummaryBanner } from "@/components/DailySummaryBanner";
 import { FetusWeekCard } from "@/components/FetusWeekCard";
+import { PregnancyAgentCard } from "@/components/PregnancyAgentCard";
 import { ProfileSwitcher } from "@/components/ProfileSwitcher";
 import { useUser, useActiveBaby, useTodaysFoods } from "@/lib/hooks";
 import {
@@ -130,6 +131,10 @@ function DashboardContent() {
       {/* Pregnancy users see the baby's weekly message + illustration;
           baby-mode users see the regular AI daily summary. */}
       {pregnancy ? <FetusWeekCard /> : <DailySummaryBanner />}
+
+      {/* Plus+ pregnancy users get the proactive nutrition agent card,
+          showing the latest daily check + region-aware product recos. */}
+      {pregnancy && <PregnancyAgentCard />}
 
       {/* Quick log: search bar + scan buttons */}
       <div className="space-y-2">

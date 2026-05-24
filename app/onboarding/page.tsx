@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { Baby, Heart, Users, Gift, Check, Share2 } from "lucide-react";
 import { Logo } from "@/components/Logo";
 import { getUser, saveUser, addBabyProfile } from "@/lib/storage";
+import { detectRegion } from "@/lib/region-detect";
 import { track } from "@/lib/analytics";
 import {
   createInviteToken,
@@ -82,16 +83,20 @@ export default function OnboardingPage() {
           full_name?: string;
           name?: string;
         };
+        const tz = detectTimezone();
         saveUser({
           email: supaUser.email || "",
           displayName: meta.full_name || meta.name || supaUser.email || "",
           createdAt: new Date().toISOString(),
           planType: "free",
           acceptedDisclaimer: false,
-          timezone: detectTimezone(),
+          timezone: tz,
           unitSystem: "imperial",
           babies: [],
           activeBabyId: "",
+          // Best-effort region from timezone; user can override in
+          // settings if travelling or moved.
+          region: detectRegion({}, tz),
         });
       }
 
