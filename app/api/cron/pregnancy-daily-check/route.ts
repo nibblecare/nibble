@@ -34,7 +34,6 @@ interface ProfileRow {
   id: string;
   email: string;
   plan_type: string;
-  timezone: string | null;
   region: string | null;
 }
 
@@ -90,7 +89,11 @@ function profileRowToUser(row: ProfileRow): UserProfile {
     createdAt: "",
     planType: row.plan_type as UserProfile["planType"],
     acceptedDisclaimer: true,
-    timezone: row.timezone ?? "UTC",
+    // Timezone lives only in localStorage today; default to UTC for the
+    // cron's "yesterday" window. Per-user timezones can be added later
+    // via a profiles.timezone column + migration if/when we want
+    // per-user-local windows.
+    timezone: "UTC",
     unitSystem: "metric",
     babies: [],
     activeBabyId: "",
@@ -156,7 +159,7 @@ export async function GET(req: Request) {
     // 1. Fetch eligible profiles: Plus or Pro plan only.
     const { data: profiles, error: profilesErr } = await supabase
       .from("profiles")
-      .select("id, email, plan_type, timezone, region")
+      .select("id, email, plan_type, region")
       .in("plan_type", ["plus", "pro"]);
     if (profilesErr) throw profilesErr;
     if (!profiles || profiles.length === 0) {
