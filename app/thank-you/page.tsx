@@ -13,11 +13,12 @@
  *      before the user clicks through to /dashboard
  */
 
-import { Suspense, useEffect } from "react";
+import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Check, Sparkles, Crown, Zap } from "lucide-react";
 import { Logo } from "@/components/Logo";
+import { NotificationPrompt } from "@/components/NotificationPrompt";
 import { track } from "@/lib/analytics";
 
 function LoadingShell() {
@@ -41,6 +42,8 @@ function ThankYouInner() {
   const tier = (params.get("tier") || "plus") as "plus" | "pro";
   const sessionId = params.get("session_id") || null;
 
+  const [promptOpen, setPromptOpen] = useState(false);
+
   // Fire the funnel-completion event exactly once per page view.
   // PostHog auto-captures the pageview separately; this is the explicit
   // business event you can use as the funnel's final step.
@@ -49,6 +52,10 @@ function ThankYouInner() {
       tier,
       stripe_session_id: sessionId,
     });
+    // Surface the push opt-in a moment after the success animation —
+    // helps the user link the request to the upgrade they just made.
+    const t = setTimeout(() => setPromptOpen(true), 1200);
+    return () => clearTimeout(t);
   }, [tier, sessionId]);
 
   const isPro = tier === "pro";
@@ -133,6 +140,12 @@ function ThankYouInner() {
           </p>
         </div>
       </div>
+
+      <NotificationPrompt
+        open={promptOpen}
+        onClose={() => setPromptOpen(false)}
+        source="post_checkout"
+      />
     </main>
   );
 }

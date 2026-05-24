@@ -1,0 +1,42 @@
+[
+  {
+    "id": "hktv-iron-spinach",
+    "name": "Organic Spinach 250g",
+    "image": "https://images.unsplash.com/photo-1576045057995-568f588f82fb?w=400&q=80",
+    "price": 22.0,
+    "currency": "HKD",
+    "nutrientHighlight": "~2.7mg iron / 100g",
+    "productUrl": "https://www.hktvmall.com/hktv/zh/search?keyword=organic+spinach",
+    "tag": "iron"
+  },
+  {
+    "id": "hktv-iron-beef-mince",
+    "name": "Australian Grass-fed Beef Mince 500g",
+    "image": "https://images.unsplash.com/photo-1607623814075-e51df1bdc82f?w=400&q=80",
+    "price": 78.0,
+    "currency": "HKD",
+    "nutrientHighlight": "~2.6mg iron / 100g + heme form",
+    "productUrl": "https://www.hktvmall.com/hktv/zh/search?keyword=grass+fed+beef+mince",
+    "tag": "iron"
+  },
+  {
+    "id": "hktv-iron-lentils",
+    "name": "Dried Red Lentils 500g",
+    "image": "https://images.unsplash.com/photo-1611575619-d7f95f48d3b3?w=400&q=80",
+    "price": 32.0,
+    "currency": "HKD",
+    "nutrientHighlight": "~7.5mg iron / 100g (dry)",
+    "productUrl": "https://www.hktvmall.com/hktv/zh/search?keyword=red+lentils",
+    "tag": "iron"
+  },
+  {
+    "id": "hktv-iron-cereal",
+    "name": "Iron-fortified Wholegrain Breakfast Cereal 500g",
+    "image": "https://images.unsplash.com/photo-1626078299034-94698b4b8a90?w=400&q=80",
+    "price": 55.0,
+    "currency": "HKD",
+    "nutrientHighlight": "~14mg iron / 100g (fortified)",
+    "productUrl": "https://www.hktvmall.com/hktv/zh/search?keyword=iron+fortified+cereal",
+    "tag": "iron"
+  }
+]

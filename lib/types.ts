@@ -112,6 +112,14 @@ export interface ReferralStats {
   monthsEarned: number;
 }
 
+/**
+ * Region code used by the proactive pregnancy agent to pick the right
+ * e-commerce platform when recommending products. "unknown" means we
+ * have no signal (or the user is in a region we don't support yet) —
+ * the agent still runs nutrition analysis but skips product cards.
+ */
+export type Region = "hk" | "tw" | "sg" | "my" | "th" | "jp" | "kr" | "unknown";
+
 export interface UserProfile {
   email: string;
   displayName?: string;
@@ -122,6 +130,8 @@ export interface UserProfile {
   acceptedDisclaimer: boolean;
   timezone: string;
   unitSystem: "metric" | "imperial";
+  /** Region for e-commerce recommendations. Set during onboarding or in settings. */
+  region?: Region;
   /**
    * All profiles tracked by this account. Free users have at most 1; Plus
    * users up to 4; Pro unlimited. The currently-selected profile is
@@ -183,6 +193,23 @@ export interface UsageDoc {
   date: string;
   scans: number;
   aiSuggestionsRequested: number;
+}
+
+/**
+ * Per-user preferences for the daily proactive nutrition agent.
+ * Plus+ tier only. Created lazily on first opt-in.
+ */
+export interface NotificationPreference {
+  userId: string;
+  dailyCheckEnabled: boolean;
+  /** Hour 0-23 in UTC. Default 0 (== 8 AM HK). */
+  checkTimeUtc: number;
+  /** Nutrients the agent prioritizes when picking what to alert on. */
+  nutrientPriorities: NutrientKey[];
+  /** Alert only when a tracked nutrient is below this % of target. 50-100. */
+  alertThreshold: number;
+  /** Last date a notification was actually sent (YYYY-MM-DD). De-dup guard. */
+  lastNotificationDate?: string;
 }
 
 export interface FoodSearchResult {

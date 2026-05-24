@@ -1,0 +1,32 @@
+[
+  {
+    "id": "hktv-calcium-greek-yogurt",
+    "name": "Greek Yogurt 500g (pasteurized)",
+    "image": "https://images.unsplash.com/photo-1488477181946-6428a0291777?w=400&q=80",
+    "price": 42.0,
+    "currency": "HKD",
+    "nutrientHighlight": "~200mg calcium / cup",
+    "productUrl": "https://www.hktvmall.com/hktv/zh/search?keyword=greek+yogurt",
+    "tag": "calcium"
+  },
+  {
+    "id": "hktv-calcium-milk",
+    "name": "Full-cream Pasteurized Milk 1L",
+    "image": "https://images.unsplash.com/photo-1550583724-b2692b85b150?w=400&q=80",
+    "price": 28.0,
+    "currency": "HKD",
+    "nutrientHighlight": "~300mg calcium / cup",
+    "productUrl": "https://www.hktvmall.com/hktv/zh/search?keyword=pasteurized+milk",
+    "tag": "calcium"
+  },
+  {
+    "id": "hktv-calcium-tofu",
+    "name": "Calcium-set Firm Tofu 400g",
+    "image": "https://images.unsplash.com/photo-1582282464087-3edff0acaa97?w=400&q=80",
+    "price": 18.0,
+    "currency": "HKD",
+    "nutrientHighlight": "~350mg calcium / 100g",
+    "productUrl": "https://www.hktvmall.com/hktv/zh/search?keyword=tofu",
+    "tag": "calcium"
+  }
+]
