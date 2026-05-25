@@ -235,6 +235,7 @@ function ChatInterface() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [attachMenuOpen, setAttachMenuOpen] = useState(false);
   const [proPaywallOpen, setProPaywallOpen] = useState(false);
+  const [plusPaywallOpen, setPlusPaywallOpen] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
   const videoInputRef = useRef<HTMLInputElement>(null);
@@ -396,6 +397,19 @@ function ChatInterface() {
       });
       if (res.status === 503) {
         setError("AI is temporarily unavailable. Please try again in a moment.");
+        setLoading(false);
+        return;
+      }
+      // Tier-gating responses: 402 = upgrade required, 429 = daily cap.
+      // Parse the JSON body to know which paywall to show.
+      if (res.status === 402 || res.status === 429) {
+        const body = (await res.json().catch(() => ({}))) as { error?: string };
+        if (body.error === "video_requires_pro") {
+          setProPaywallOpen(true);
+        } else {
+          // image_requires_plus + daily_limit_reached both upgrade to Plus.
+          setPlusPaywallOpen(true);
+        }
         setLoading(false);
         return;
       }
@@ -765,6 +779,13 @@ function ChatInterface() {
         onClose={() => setProPaywallOpen(false)}
         initialTier="pro"
         reason="Video symptom consultations are a Pro feature — unlimited use, no daily caps."
+      />
+
+      <Paywall
+        open={plusPaywallOpen}
+        onClose={() => setPlusPaywallOpen(false)}
+        initialTier="plus"
+        reason="Upgrade to Plus for unlimited AI chat and medical image analysis."
       />
     </div>
   );
